@@ -1,0 +1,151 @@
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test as base } from '@playwright/test';
+
+// Adds a device that can keep passkeys, a way to make an account and read its email, and robots that play each game in
+// its own page.
+
+const STATE = process.env.HUB_STATE || path.join(tmpdir(), 'game-hub-4210');
+/** Runs one statement on the test server's database, for what would take a day or a leaderboard full of people to happen. */
+export function sql(text, ...values) {
+  const run = spawnSync('python', ['tests/db.py', STATE, text, JSON.stringify(values)], { encoding: 'utf8' });
+  if (run.status) throw new Error(run.stderr || String(run.error));
+  return JSON.parse(run.stdout);
+}
+
+let made = 0;
+export const newEmail = (name = 'someone') => `${name.toLowerCase().split(' ')[0]}.${Date.now().toString(36)}${process.pid}${++made}@example.com`;
+const plain = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
+
+/** The emails in the test inbox for an address, newest first. */
+export async function mailTo(page, email) {
+  const html = await (await page.request.get('/api/mail')).text();
+  return [...html.matchAll(/<summary><b>(.*?)<\/b><span>(.*?)<\/span>.*?srcdoc="(.*?)"/gs)].map(([, subject, to, body]) => ({ subject: plain(subject), to: plain(to), body: plain(body) })).filter((m) => m.to === email);
+}
+export async function codeFor(page, email) {
+  const mail = (await mailTo(page, email)).find((m) => /is your Game Hub code$/.test(m.subject));
+  return mail.subject.slice(0, 6);
+}
+
+const box = (page) => page.locator('hub-account');
+/** Types the code that was just sent. */
+export async function typeCode(page, email) {
+  const field = page.getByRole('textbox', { name: 'Code', exact: true });
+  await expect(field).toBeVisible();
+  await field.pressSequentially(await codeFor(page, email));
+}
+/** Goes through making an account, in the window that is open. way: Passkey, Password or Email code. */
+export async function join(page, name, { way = 'Email code', password, email = newEmail(name) } = {}) {
+  const w = box(page);
+  await w.getByRole('textbox', { name: 'Email' }).fill(email);
+  await w.getByRole('button', { name: 'Send me a code' }).click();
+  await typeCode(page, email);
+  await w.getByRole('textbox', { name: 'Name' }).fill(name);
+  await w.getByRole('button', { name: 'Continue' }).click();
+  await w.getByRole('radio', { name: way }).check();
+  if (password) await w.getByRole('textbox', { name: 'Password' }).fill(password);
+  await w.getByRole('button', { name: 'Create account' }).click();
+  await expect(w.getByRole('heading', { name: 'Your account is ready' })).toBeVisible();
+  await w.getByRole('button', { name: /^(Play|Send in my score)$/ }).click();
+  await expect(w.getByRole('dialog')).toBeHidden();
+  return email;
+}
+export const openJoin = (page) => page.locator('#account').getByRole('button', { name: 'Create account' }).click();
+export const openEnter = (page) => page.locator('#account').getByRole('button', { name: 'Sign in' }).click();
+/** Waits until the front page says who is signed in. */
+export const signedIn = (page, name) => expect(page.locator('#account').getByRole('link', { name, exact: true })).toBeVisible();
+/** Signs in from the front page with a code sent by email. */
+export async function enter(page, email) {
+  await page.goto('/');
+  await openEnter(page);
+  await box(page).getByRole('textbox', { name: 'Email' }).fill(email);
+  await box(page).getByRole('button', { name: 'Email me a code' }).click();
+  await typeCode(page, email);
+}
+export async function leave(page) {
+  await page.goto('/account/');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+  await expect(page.locator('#account')).toContainText('Sign in');
+}
+
+export const test = base.extend({
+  hub: async ({ page }, use) => {
+    const faults = [], expected = [];
+    page.on('pageerror', (e) => faults.push(`error: ${e.message}`));
+    page.on('console', (m) => { if (m.type() === 'error') faults.push(`console: ${m.text()} ${m.location().url}`); });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+    });
+    const hub = {
+      expectFault: (re) => expected.push(re),
+      join: (name, options) => join(page, name, options),
+      /** Talks to the server as this page would. */
+      send: (method, path, body) => page.evaluate(async ([m, p, b]) => {
+        const res = await fetch(`/api/${p}`, { method: m, body: b === undefined ? undefined : JSON.stringify(b) });
+        return { status: res.status, body: await res.json() };
+      }, [method, path, body]),
+      board: async (id) => (await hub.send('GET', `board/${id}`)).body,
+      pool: () => page.evaluate(playPool),
+      chess: () => page.evaluate(playChess),
+      wave: () => page.evaluate(rideWave),
+    };
+    await use(hub);
+    expect(faults.filter((f) => !expected.some((re) => re.test(f)))).toEqual([]);
+  },
+});
+export { expect };
+
+/** Plays the rack on the table to its end with the computer's own eye for a shot, through the page's keys. */
+export async function playPool(hurry) {
+  const { game: G, Brain, Physics, Rules } = window, began = performance.now(), rest = (ms) => new Promise((r) => setTimeout(r, ms));
+  let least = 0;
+  G.coach = null; document.getElementById('coach').hidden = true;
+  while (G.phase !== 'over') {
+    if (G.phase === 'aim') {
+      const plan = Brain.plan(G.s, Physics.cloneBalls(G.balls), 'vera', () => false);
+      let r;
+      do r = plan.next(); while (!r.done);
+      const { pos, angle, speed, side = 0, lift = 0, call = null } = r.value;
+      if (G.s.hand && pos && Physics.isFree(G.balls, pos.x, pos.y)) Object.assign(G.balls[0], Rules.clampHand(G.s.hand, pos.x, pos.y));
+      Object.assign(G, { angle, power: Math.min(1, Physics.powerFor(speed)), spin: { x: side, y: lift }, call, placing: false });
+      if (!hurry && least > performance.now() - began) await rest(least - (performance.now() - began)); // no faster than a person at a real table
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    }
+    G.step(0.02); least += 20;
+    if (Math.random() < 0.01) await rest(0);
+  }
+  return { shots: G.s.shots, points: G.s.pts[0], title: document.getElementById('overT').textContent };
+}
+
+/** Plays the chess game on the table until somebody wins, a little better than the computer does. */
+export async function playChess(hurry) {
+  const { dev } = window, { game } = dev, rest = (ms) => new Promise((r) => setTimeout(r, ms)), began = performance.now();
+  dev.manual = true;
+  while (game.phase !== 'over') {
+    if (game.canAct()) {
+      const wait = game.hist.length * 320 - (performance.now() - began);
+      if (!hurry && wait > 0) await rest(wait);
+      game.perform(dev.think(game.pos, { nodes: 90000 }).move);
+    }
+    dev.step(6, 1 / 20, false);
+    await rest(0);
+  }
+  dev.step(60, 1 / 20);
+  await rest(0);
+  dev.manual = false;
+  return { won: game.over.winner === game.you, moves: game.moves(), base: game.base, side: game.you };
+}
+
+/** Surfs waves with the page's own autopilot until one is ridden to its end. */
+export async function rideWave() {
+  const { game } = window, rest = (ms) => new Promise((r) => setTimeout(r, ms));
+  game.auto = true;
+  while (game.state !== 'sheet') {
+    if (game.state === 'pause') game.pause(false);
+    await rest(50);
+  }
+  return document.getElementById('s-said').textContent;
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game Hub</title>
+<meta name="description" content="Pool, chess and big-wave surfing in the browser, with live leaderboards and a new challenge for each game every day.">
+<meta name="theme-color" content="#0c081a">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/main.css">
+</head>
+<body class="hub pool">
+<div class="photos" aria-hidden="true"></div>
+<header class="top"><nav aria-label="Account" id="account"></nav></header>
+<main>
+  <h1 class="brand">Game Hub<svg viewBox="0 0 34 24" aria-hidden="true"><rect rx="5"/><rect rx="5"/><rect rx="5"/></svg></h1>
+  <nav aria-label="Main menu"><ul class="menu">
+    <li><a data-game="pool" href="/play/pool/">Pool Hall</a></li>
+    <li><a data-game="chess" href="/play/chess/">Across the board</a></li>
+    <li><a data-game="waves" href="/play/waves/">Overhead</a></li>
+    <li><a id="boards" href="#pool.today">Leaderboards</a></li>
+  </ul></nav>
+</main>
+<p class="keys" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd>Choose</span><span><kbd>Enter</kbd>Select</span></p>
+<dialog class="board" aria-labelledby="b"><div class="sheet">
+  <div class="head"><h2 id="b" tabindex="-1" autofocus>Leaderboards</h2><span class="state" role="status"></span><button class="shut" type="button" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
+  <div class="which" role="group" aria-label="Game"><button type="button" class="pool" data-game="pool">Pool Hall</button><button type="button" class="chess" data-game="chess">Across the board</button><button type="button" class="waves" data-game="waves">Overhead</button></div>
+  <div class="tabs" role="tablist" aria-labelledby="b"></div>
+  <div class="standings" role="tabpanel" tabindex="0">
+    <div class="first"></div>
+    <ol></ol>
+    <p class="note"></p>
+  </div>
+  <div class="foot"><p class="asks"></p><a class="btn solid" id="go"></a></div>
+</div></dialog>
+<noscript>The leaderboards and accounts need JavaScript, and so do the games.</noscript>
+<script type="module" src="/main.js"></script>
+</body>
+</html>

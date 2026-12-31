@@ -1,0 +1,66 @@
+/* Fields, buttons, switches and the badge maker. The pages use these and so does the account window inside every game,
+   so they take all their colours from four properties: --c-bg, --c-ink, --c-accent, --c-on. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; letter-spacing: inherit; }
+.badge { display: block; border-radius: 50%; flex: none; font-style: normal; }
+.badge text { font-family: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif; font-weight: 900; letter-spacing: -.02em; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5em; min-height: 2.9rem; padding: .4rem 1.15rem; border: 0; border-radius: var(--c-r, 12px); background: color-mix(in srgb, var(--c-ink) 11%, transparent); color: inherit; font-weight: 650; line-height: 1.15; text-align: center; text-wrap: balance; text-decoration: none; cursor: pointer; transition: background .15s, color .15s, transform .12s; }
+.btn:hover { background: color-mix(in srgb, var(--c-ink) 19%, transparent); }
+.btn:active { transform: scale(.97); }
+.btn.solid { background: var(--c-accent); color: var(--c-on); }
+.btn.solid:hover { background: color-mix(in srgb, var(--c-accent) 84%, var(--c-on)); }
+.btn.danger { background: #c22f1f; color: #fff; } .btn.danger:hover { background: #a62414; }
+.btn svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.link { min-height: 1.9rem; padding: 0; border: 0; background: none; color: inherit; font-weight: 650; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .2em; cursor: pointer; }
+.link:hover { text-decoration-thickness: 3px; } .link:disabled { text-decoration: none; opacity: .7; cursor: default; }
+:is(.btn, .link, .switch input, .pick input, .tick input, summary):focus-visible, :is(.btn, .link):focus-visible { outline: 3px solid var(--c-focus, var(--c-ink)); outline-offset: 2px; }
+
+.field { display: grid; gap: .4rem; }
+.field > label, .legend { font-weight: 650; line-height: 1.3; }
+.field input { width: 100%; min-width: 0; height: 3.1rem; padding: 0 .95rem; border: 2px solid color-mix(in srgb, var(--c-ink) 32%, var(--c-bg)); border-radius: var(--c-r, 12px); background: color-mix(in srgb, var(--c-ink) 4%, var(--c-bg)); font-weight: 550; caret-color: currentColor; outline: 0; transition: border-color .15s, box-shadow .15s; }
+.field input:hover { border-color: color-mix(in srgb, var(--c-ink) 55%, var(--c-bg)); }
+.field input:focus { border-color: var(--c-focus, var(--c-ink)); box-shadow: 0 0 0 1px var(--c-focus, var(--c-ink)); }
+.field input::placeholder { color: color-mix(in srgb, var(--c-ink) 48%, var(--c-bg)); }
+.field input[aria-invalid=true] { border-color: var(--c-bad); box-shadow: 0 0 0 1px var(--c-bad); }
+.wrong { display: flex; gap: .45em; color: var(--c-bad); font-weight: 600; line-height: 1.35; text-wrap: pretty; } .wrong:empty { display: none; }
+.wrong::before { content: '!'; flex: none; width: 1.3em; height: 1.3em; border-radius: 50%; background: var(--c-bad); color: var(--c-bg); font-weight: 800; font-size: .86em; line-height: 1.3em; text-align: center; margin-top: .1em; }
+.hint { color: color-mix(in srgb, var(--c-ink) 74%, var(--c-bg)); line-height: 1.4; text-wrap: pretty; }
+
+/* Password: a peek button, and a meter that fills as it gets better */
+.secret { position: relative; } .secret input { padding-right: 4.6rem; }
+.secret button { position: absolute; right: .45rem; top: .45rem; height: 2.2rem; padding: 0 .7rem; border: 0; border-radius: calc(var(--c-r, 12px) - 4px); background: none; font-size: .94em; font-weight: 650; cursor: pointer; } .secret button:hover { background: color-mix(in srgb, var(--c-ink) 11%, transparent); } .secret button:focus-visible { outline: 3px solid var(--c-focus, var(--c-ink)); }
+.meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: .15rem; } .meter i { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--c-ink) 15%, var(--c-bg)); transition: background .25s; }
+.meter[data-n="1"] i:nth-child(-n+1) { background: var(--c-bad); } .meter[data-n="2"] i:nth-child(-n+2) { background: #e08a00; } .meter[data-n="3"] i:nth-child(-n+3), .meter[data-n="4"] i { background: #1f9d63; }
+
+/* Six digits. It is one real field, so pasting and filling in from a message work; the boxes only show what is in it. */
+.digits { position: relative; display: grid; grid-template-columns: repeat(3, 1fr) .35fr repeat(3, 1fr); gap: 7px; }
+.digits input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: text; z-index: 1; }
+.digits span { display: grid; place-items: center; height: 4.1rem; border: 2px solid color-mix(in srgb, var(--c-ink) 32%, var(--c-bg)); border-radius: var(--c-r, 12px); background: color-mix(in srgb, var(--c-ink) 4%, var(--c-bg)); font: 800 2.5rem/1 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums; transition: border-color .12s, transform .12s; } .digits span:nth-of-type(4) { grid-column: 5; }
+.digits span.now { border-color: var(--c-focus, var(--c-ink)); box-shadow: 0 0 0 1px var(--c-focus, var(--c-ink)); } .digits input:not(:focus) ~ span.now { box-shadow: none; }
+.digits span.full { animation: drop .2s cubic-bezier(.2, .9, .3, 1.3); } @keyframes drop { from { transform: translateY(-7px); } }
+.digits.bad span { border-color: var(--c-bad); } .digits.bad { animation: no .32s; } @keyframes no { 25% { transform: translateX(-7px); } 60% { transform: translateX(6px); } }
+
+.switch { display: grid; grid-template-columns: 1fr auto; gap: .1rem 1.2rem; align-items: center; cursor: pointer; }
+.switch b { font-weight: 650; } .switch .hint { grid-column: 1; }
+.switch input { appearance: none; grid-area: 1 / 2 / span 2; position: relative; width: 3.5rem; height: 2.05rem; margin: 0; border-radius: 99px; background: color-mix(in srgb, var(--c-ink) 30%, var(--c-bg)); cursor: pointer; transition: background .2s; }
+.switch input::before { content: ''; position: absolute; top: 4px; left: 4px; height: calc(100% - 8px); aspect-ratio: 1; border-radius: 50%; background: var(--c-bg); transition: translate .22s cubic-bezier(.3, 1.3, .5, 1); }
+.switch input:checked { background: var(--c-accent); } .switch input:checked::before { translate: 1.45rem 0; background: var(--c-on); }
+.switch input:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- The badge maker ---------- */
+.maker { display: grid; gap: 1.15rem; }
+.maker fieldset { min-width: 0; margin: 0; padding: 0; border: 0; } .maker legend { padding: 0; margin-bottom: .5rem; font-weight: 650; }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick label { position: relative; display: block; width: 2.75rem; height: 2.75rem; border-radius: 50%; cursor: pointer; transition: transform .15s; } .pick label:hover { transform: scale(1.09); }
+.pick input { appearance: none; position: absolute; inset: 0; margin: 0; border-radius: 50%; cursor: pointer; }
+.pick input:checked { box-shadow: 0 0 0 3px var(--c-bg), 0 0 0 6px var(--c-ink); } .pick input:focus-visible { outline-offset: 7px; }
+.pick label:has(:disabled) { opacity: .28; pointer-events: none; }
+.pick .badge { width: 100%; height: 100%; }
+.pick i { display: block; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-ink) 22%, transparent); }
+.marks { display: flex; gap: 12px; align-items: start; } .marks .pick { flex: 1; } .marks .field { flex: none; width: 4.6rem; } .marks label:not(.pick label), .marks .wrong { display: none; } .marks .field input { height: 2.75rem; padding: 0 .4rem; text-align: center; text-transform: uppercase; font-weight: 750; }
+/* On a phone every row has the same nine columns, so the colours line up */
+@media (max-width: 760px) { .pick { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; } .pick label { width: auto; height: auto; aspect-ratio: 1; } .marks { flex-direction: column; align-items: stretch; } }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition-duration: .01s !important; } .btn:active, .pick label:hover { transform: none; } }

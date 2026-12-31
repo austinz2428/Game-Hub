@@ -1,0 +1,42 @@
+/* What every page of the hub shares: type, colour, the header and the plain pages. */
+@import '@fontsource-variable/sofia-sans/wght.css';
+@import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
+@import '@fontsource-variable/gabarito/wght.css';
+@import './controls.css';
+/* Each game is named in the lettering it uses itself */
+@font-face { font-family: 'Pool Hall'; src: url(../games/pool/fonts/alfa-slab-one.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Overhead'; src: url(../games/waves/fonts/archivo-latin-standard-normal.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+
+:root {
+  --ink: #17122b; --paper: #fffaf0; --page: #f7b92f; --gap: 14px; --r: 22px; --ease: cubic-bezier(.25, .9, .25, 1);
+  --c-bg: var(--paper); --c-ink: var(--ink); --c-accent: var(--ink); --c-on: var(--paper); --c-r: 13px; --c-bad: #b3261b;
+  --figures: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  color-scheme: light;
+}
+.pool { --own: #f7b92f; --name: 400 1em/.9 'Pool Hall', serif; --stretch: 100%; --track: -.01em; }
+.chess { --own: #c6a8fa; --name: 800 1em/.84 'Gabarito Variable', sans-serif; --stretch: 100%; --track: -.035em; }
+.waves { --own: #68ddc7; --name: 800 1em/.9 'Overhead', sans-serif; --stretch: 125%; --track: -.045em; }
+
+* { margin: 0; }
+html { font-size: clamp(16px, calc(.42vw + 11px), 21px); background: var(--page); -webkit-text-size-adjust: 100%; }
+body { min-height: 100dvh; color: var(--ink); font: 450 1rem/1.42 'Sofia Sans Variable', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+::selection { background: var(--ink); color: var(--page); }
+h1, h2, h3 { font-weight: 750; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+hub-account { --hub-bg: var(--paper); --hub-ink: var(--ink); --hub-accent: var(--ink); --hub-on-accent: var(--paper); --hub-focus: var(--ink); --hub-bad: #b3261b; --hub-radius: 13px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; }
+.mark { display: flex; align-items: center; gap: .6rem; padding: 4px 6px 4px 2px; border-radius: 10px; color: inherit; font: 900 1.85rem/1 var(--figures); letter-spacing: -.01em; text-decoration: none; }
+.mark svg { width: 34px; height: 24px; } .mark rect { fill: var(--ink); } :is(.mark, .brand) rect { height: 24px; rx: 5px; transition: x .5s var(--ease), width .5s var(--ease); }
+/* Three screens, the wide one is whichever game is on */
+:is(.mark, .brand) rect:nth-child(1) { x: 0; width: 18px; } :is(.mark, .brand) rect:nth-child(2) { x: 21px; width: 5px; } :is(.mark, .brand) rect:nth-child(3) { x: 29px; width: 5px; }
+[data-game=chess] :is(.mark, .brand) rect:nth-child(1), [data-game=waves] :is(.mark, .brand) rect:nth-child(1) { width: 5px; } [data-game=chess] :is(.mark, .brand) rect:nth-child(2) { x: 8px; width: 18px; }
+[data-game=waves] :is(.mark, .brand) rect:nth-child(2) { x: 8px; } [data-game=waves] :is(.mark, .brand) rect:nth-child(3) { x: 16px; width: 18px; }
+.top nav { display: flex; align-items: center; gap: 6px; min-width: 0; } .top :is(.btn, .mark) { white-space: nowrap; }
+@media (max-width: 860px) { .mark { gap: .5rem; font-size: 1.6rem; } .mark svg { width: 30px; } .top { gap: 6px; } .top nav { gap: 4px; } .top .btn { padding-inline: .85rem; } .top .quiet { padding-inline: .5rem; } }
+.me-link { display: flex; align-items: center; gap: .6rem; min-width: 0; min-height: 46px; padding: 4px 1.05rem 4px 5px; border-radius: 99px; color: inherit; font-weight: 700; text-decoration: none; background: color-mix(in srgb, var(--ink) 11%, transparent); transition: background .15s; }
+.me-link:hover { background: color-mix(in srgb, var(--ink) 20%, transparent); } .me-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .me-link .badge { width: 36px; height: 36px; }
+
+/* ---------- Pages with one thing to say ---------- */
+.plain { display: grid; padding: 24px; } .plain main { place-self: center; display: grid; grid-template: none; justify-items: start; gap: 18px; max-width: 34rem; } .plain h1 { font: 900 clamp(3rem, 9vw, 5.6rem)/.86 var(--figures); letter-spacing: -.02em; }
+.plain .mails { place-self: start center; width: 100%; max-width: 46rem; justify-items: stretch; padding-top: 3vh; } .mails details { border-radius: var(--r); background: var(--paper); overflow: hidden; } .mails summary { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: .9rem 1.2rem; cursor: pointer; list-style: none; } .mails summary::-webkit-details-marker { display: none; } .mails summary span { grid-row: 2; opacity: .76; } .mails summary:hover b { text-decoration: underline; } .mails iframe { display: block; width: 100%; height: 400px; border: 0; border-top: 1px solid rgb(23 18 43 / .14); }

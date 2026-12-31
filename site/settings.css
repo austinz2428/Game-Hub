@@ -1,0 +1,37 @@
+@import './base.css';
+
+/* The player's own page takes the colour of their badge, and changes with it */
+.account { padding: 10px var(--gap) calc(40px + env(safe-area-inset-bottom)); transition: background .4s; background: var(--page); } html:has(.account) { transition: background .4s; }
+.account main { display: grid; grid-template-columns: minmax(16rem, 23rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4.5rem); max-width: 82rem; margin: clamp(10px, 3vh, 34px) auto 0; padding: 0 clamp(0px, 2vw, 28px); align-items: start; }
+.side { position: sticky; top: 20px; display: grid; gap: 1.5rem; }
+.id { display: grid; gap: 1.1rem; min-width: 0; } .id > i { display: block; width: clamp(8rem, 30vh, 15rem); aspect-ratio: 1; } .id .badge { width: 100%; height: 100%; }
+.id h1 { font: 900 clamp(3.6rem, 6vw, 5.6rem)/.84 var(--figures); letter-spacing: -.02em; overflow-wrap: anywhere; padding-bottom: .05em; } .id p { font-weight: 550; margin-top: .5rem; }
+.menu { display: grid; justify-items: start; gap: 2px; margin-left: -.8rem; } .menu a { padding: .38rem .8rem; border-radius: 11px; color: inherit; font-size: 1.32rem; font-weight: 700; letter-spacing: -.02em; text-decoration: none; transition: background .15s; } .menu a:hover { background: color-mix(in srgb, var(--ink) 11%, transparent); } .menu a[aria-current] { background: var(--ink); color: var(--page); }
+
+.sheet { min-width: 0; min-height: min(44rem, 80vh); padding: clamp(1.25rem, 3vw, 2.6rem); border-radius: 28px; background: var(--paper); }
+.sheet > h2 { font-size: 2.3rem; margin-bottom: 1.5rem; outline: 0; }
+.part { padding: 1.45rem 0; border-top: 2px solid var(--ink); display: grid; gap: 1.05rem; } .part:last-child { padding-bottom: 0; }
+.part > h3 { font-size: 1.28rem; } .part > .hint { max-width: 38em; } .part > h3 + .hint { margin-top: -.75rem; }
+.part .field { max-width: 25rem; } .part form { display: grid; gap: 1rem; justify-items: start; } .part form .field { width: 100%; }
+.line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.2rem; min-height: 2.9rem; } .line > div:first-child { flex: 1 1 14rem; min-width: 0; } .line b { font-weight: 650; overflow-wrap: anywhere; } .line .hint { font-size: .97em; } .acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sure { display: grid; gap: .8rem; justify-items: start; padding: 1.05rem 1.15rem; border-radius: 15px; background: color-mix(in srgb, var(--ink) 7%, var(--paper)); }
+.ok { display: inline-flex; align-items: center; gap: .35em; margin-left: .5em; padding: .12em .6em .12em .45em; border-radius: 99px; background: #cdebd3; color: #0d4a26; font-size: .9rem; font-weight: 700; white-space: nowrap; } .ok::before { content: ''; width: .34em; height: .62em; margin: -.12em .15em 0; border: solid currentColor; border-width: 0 .16em .16em 0; rotate: 42deg; }
+.secretcode { font: 800 2.1rem/1.15 var(--figures); letter-spacing: .035em; user-select: all; overflow-wrap: anywhere; }
+.list { display: grid; margin: -.5rem 0 0; padding: 0; list-style: none; } .list > li { padding: .72rem 0; border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); } .list > li:first-child { border: 0; }
+.local { padding: .75rem .95rem; border-radius: 13px; background: color-mix(in srgb, var(--ink) 8%, var(--paper)); } .local a { color: inherit; font-weight: 650; text-underline-offset: .2em; }
+
+.gamebest { --own: var(--page); display: grid; gap: .3rem; } .gamebest header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; } .gamebest h3 { font: var(--name); font-stretch: var(--stretch); letter-spacing: var(--track); font-size: 1.65rem; line-height: 1.1; } .gamebest.chess h3 { font-size: 1.85rem; }
+.bests { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .bests th { padding: .5rem 0; font-weight: 550; text-align: left; } .bests td { padding: .5rem 0 .5rem 1rem; text-align: right; white-space: nowrap; } .bests tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); } .bests td:nth-child(2) { width: 5rem; font-weight: 700; } .bests td:last-child { width: 9rem; } .bests strong { font: 800 1.7rem/1 var(--figures); }
+.crown { padding: .12em .55em; border-radius: 99px; background: var(--own); }
+
+/* What just happened, with a way back where there is one */
+.toast { position: fixed; z-index: 9; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 1rem; min-height: 3.2rem; max-width: calc(100vw - 24px); padding: .4rem .5rem .4rem 1.2rem; border-radius: 16px; background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: 0 10px 40px rgb(23 18 43 / .35); animation: up .28s cubic-bezier(.2,1.2,.4,1); } .toast:not(:has(button)) { padding-right: 1.2rem; } .toast button { min-height: 2.4rem; padding: 0 1rem; border: 0; border-radius: 11px; background: var(--page); color: var(--ink); font-weight: 700; cursor: pointer; } .toast button:focus-visible { outline-color: var(--paper); } @keyframes up { from { opacity: 0; transform: translateY(20px); } }
+.gate { grid-column: 1 / -1; display: grid; justify-items: start; gap: 1.2rem; padding: 12vh 0; } .gate h1 { font: 900 clamp(3.6rem, 10vw, 7rem)/.84 var(--figures); letter-spacing: -.02em; } .gate div { display: flex; flex-wrap: wrap; gap: .6rem; }
+.busy { opacity: .55; pointer-events: none; }
+
+@media (max-width: 860px) {
+  html { font-size: 17px; } .account { padding-inline: 10px; } .account main { display: block; margin-top: 14px; padding: 0; }
+  .side { position: static; gap: 1rem; } .id { grid-template-columns: auto 1fr; align-items: center; padding: 0 6px; } .id > i { width: 6.2rem; } .id h1 { font-size: 3.4rem; }
+  .menu { display: flex; overflow-x: auto; margin: 0 -10px; padding: 4px 10px 12px; scrollbar-width: none; } .menu a { flex: none; font-size: 1.05rem; padding: .55rem .62rem; } .menu { margin-left: -4px; } .sheet { border-radius: 22px; min-height: 60vh; } .sheet > h2 { font-size: 1.95rem; margin-bottom: 1.2rem; }
+  .bests td:last-child { width: auto; }
+}

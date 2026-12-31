@@ -1,0 +1,112 @@
+// The games, their leaderboards and the daily challenges. The site, the games and the server all read this file, so
+// they can't disagree about what a board is or what today's challenge is.
+import { seedOf, seeded } from './random.js';
+
+const shots = { low: true, unit: ['shot', 'shots'] };
+const moves = { low: true, unit: ['move', 'moves'] };
+
+export const GAMES = {
+  pool: {
+    name: 'Pool Hall', path: '/play/pool/',
+    boards: [
+      { id: 'pool.eight', name: '8 ball', asks: 'Clear your balls and the 8 in the fewest shots', ...shots },
+      { id: 'pool.nine', name: '9 ball', asks: 'Pot the 9 in the fewest shots', ...shots },
+      { id: 'pool.ten', name: '10 ball', asks: 'Pot the 10 last in the fewest shots', ...shots },
+      { id: 'pool.snooker', name: 'Snooker', asks: 'Score the most points in a frame', unit: ['point', 'points'] },
+    ],
+    how: 'Racks you play alone, in Practice, count.',
+  },
+  chess: {
+    name: 'Across the board', path: '/play/chess/',
+    boards: [
+      { id: 'chess.easy', name: 'Easy', asks: 'Beat the easy computer in the fewest moves', ...moves },
+      { id: 'chess.medium', name: 'Medium', asks: 'Beat the medium computer in the fewest moves', ...moves },
+      { id: 'chess.hard', name: 'Hard', asks: 'Beat the hard computer in the fewest moves', ...moves },
+    ],
+    how: 'Games where you use Undo don’t count.',
+  },
+  waves: {
+    name: 'Overhead', path: '/play/waves/',
+    boards: [
+      { id: 'waves.kaimana', name: 'Kaimana Point', tab: 'Kaimana', asks: 'Ride the highest-scoring wave', hundredths: true },
+      { id: 'waves.reef', name: 'Glass Reef', asks: 'Ride the highest-scoring wave', hundredths: true },
+      { id: 'waves.outer', name: 'Outer Ledge', asks: 'Ride the highest-scoring wave', hundredths: true },
+    ],
+    how: 'Every wave of a heat counts.',
+  },
+};
+
+// The computer opponents at chess. Nodes, not seconds, so a move can be worked out again: see chess/src/engine.js.
+export const LEVELS = {
+  easy: { depth: 1, slack: 110, nodes: 1e6 },
+  medium: { depth: 3, slack: 14, nodes: 1e6 },
+  hard: { nodes: 600000 },
+};
+
+const OPENINGS = [
+  ['the Italian Game', 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5'],
+  ['the Ruy Lopez', 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6'],
+  ['the Scotch Game', 'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6'],
+  ['the Sicilian Defence', 'e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6'],
+  ['the French Defence', 'e2e4 e7e6 d2d4 d7d5 b1c3 g8f6'],
+  ['the Caro-Kann', 'e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 c8f5'],
+  ['the Scandinavian', 'e2e4 d7d5 e4d5 d8d5 b1c3 d5a5'],
+  ['the Vienna Game', 'e2e4 e7e5 b1c3 g8f6 f1c4 f8c5'],
+  ['the Four Knights', 'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6'],
+  ['the Queen’s Gambit', 'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6'],
+  ['the Slav Defence', 'd2d4 d7d5 c2c4 c7c6 g1f3 g8f6'],
+  ['the London System', 'd2d4 d7d5 c1f4 g8f6 e2e3 e7e6'],
+  ['the King’s Indian', 'd2d4 g8f6 c2c4 g7g6 b1c3 f8g7 e2e4 d7d6'],
+  ['the English Opening', 'c2c4 e7e5 b1c3 g8f6 g1f3 b8c6'],
+];
+export const SPOTS = {
+  kaimana: { name: 'Kaimana Point', H: 7 },
+  reef: { name: 'Glass Reef', H: 4.6 },
+  outer: { name: 'The Outer Ledge', H: 10 },
+};
+const RACKS = { nine: '9 ball', eight: '8 ball', ten: '10 ball' };
+
+const DAY = 86400000;
+export const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+export const dayEnds = (date) => Date.parse(`${date}T00:00:00Z`) + DAY;
+export const dailyId = (game, date = today()) => `daily.${date}.${game}`;
+
+/** A wave from two random numbers: its shape, and a height a little either side of the spot's usual. */
+const wave = (spot, random) => ({ spot, seed: random() * 60 + 1, H: SPOTS[spot].H * (0.92 + 0.16 * random()) });
+
+/** Everything about a run that isn't up to the player. The same board and seed always give the same run. */
+export function setupFor(id, seed) {
+  const [kind, a, b] = id.split('.');
+  if (kind !== 'daily') return kind === 'waves' ? wave(a, seeded(seed)) : kind === 'chess' ? { level: a, seed } : { game: a, seed };
+  const day = Math.floor(Date.parse(`${a}T00:00:00Z`) / DAY), own = seedOf(id), random = seeded(own);
+  if (b === 'pool') return { game: Object.keys(RACKS)[day % 3], seed: own };
+  if (b === 'waves') return wave(Object.keys(SPOTS)[(day + 1) % 3], random);
+  const [name, line] = OPENINGS[Math.floor(random() * OPENINGS.length)];
+  return { level: day % 2 ? 'medium' : 'easy', seed: own, side: random() < 0.5 ? 0 : 1, name, opening: line.split(' ') };
+}
+
+/** One sentence on what today's challenge asks. */
+export function dailyText(game, date) {
+  const s = setupFor(dailyId(game, date));
+  if (game === 'pool') return `One rack of ${RACKS[s.game]}, set the same for everyone. Fewest shots wins.`;
+  if (game === 'waves') return `One ${s.H.toFixed(1)} m wave at ${s.spot === 'outer' ? 'the Outer Ledge' : SPOTS[s.spot].name}. Highest score wins.`;
+  return `Beat the ${s.level} computer from ${s.name}, playing ${s.side ? 'Black' : 'White'}. Fewest moves wins.`;
+}
+
+const byId = new Map(Object.entries(GAMES).flatMap(([game, g]) => g.boards.map((b) => [b.id, { ...b, game }])));
+
+/** A board from its name, or null if there is no such board. */
+export function boardOf(id) {
+  if (byId.has(id)) return byId.get(id);
+  const [, date, game] = /^daily\.(\d{4}-\d\d-\d\d)\.(pool|chess|waves)$/.exec(id) || [];
+  if (!date || Number.isNaN(Date.parse(date)) || today(Date.parse(date)) !== date) return null;
+  return { id, game, date, name: 'Today', ...(game === 'waves' ? { hundredths: true } : game === 'chess' ? moves : shots) };
+}
+
+export function format(board, score) {
+  if (board.hundredths) return (score / 100).toFixed(2);
+  return `${score} ${board.unit[score === 1 ? 0 : 1]}`;
+}
+
+const ORDINAL = new Intl.PluralRules('en', { type: 'ordinal' });
+export const ordinal = (n) => n + { one: 'st', two: 'nd', few: 'rd', other: 'th' }[ORDINAL.select(n)];

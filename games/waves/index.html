@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Overhead</title><meta name="description" content="Surf big waves in the browser: barrels, carves and airs on three breaks, with a keyboard, a gamepad or a touch screen.">
+<meta name="theme-color" content="#06222f"><link rel="icon" href="favicon.svg"><link rel="preload" href="fonts/archivo-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="styles.css">
+</head>
+<body data-state="load">
+<canvas id="view" role="img" aria-label="The wave"></canvas>
+<div id="load" role="status"><span>Reading the swell</span></div>
+
+<main id="menu" hidden>
+  <h1>Overhead</h1>
+  <section class="spots" aria-labelledby="h-spots"><h2 id="h-spots" class="vh">Choose a wave</h2><div id="spots" role="radiogroup" aria-labelledby="h-spots"></div></section>
+  <section class="go" aria-label="Your surfer">
+    <div class="who"><div id="look" class="seg" role="radiogroup" aria-label="Surfer"></div><div id="stance" class="seg" role="radiogroup" aria-label="Stance"></div></div>
+    <div class="act"><button id="free" class="btn main">Freestyle</button><button id="heat" class="btn">Surf a heat</button><button id="today" class="btn">Today’s wave</button><button id="open-set" class="btn icon" aria-label="Settings and controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div>
+    <p class="note">Freestyle has no score and no end. A heat is five waves; your best two count.</p>
+  </section>
+  <a class="btn home" href="/#waves">All games</a>
+</main>
+
+<div id="hud" hidden>
+  <div class="card"><span id="h-wave"></span><span id="h-tot"></span></div>
+  <button id="h-pause" class="btn icon" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+  <div id="h-tube" aria-hidden="true"><b></b></div>
+  <div id="tricks" aria-live="polite"></div>
+  <div id="tip" role="status"></div>
+  <div id="h-speed" aria-hidden="true"><b></b><span>km/h</span></div>
+  <div id="touch" aria-hidden="true"><div id="steer"><i></i></div><div class="pads"><div data-hold="d">Stall</div><div data-hold="u" id="t-u">Paddle</div><div data-hold="j" id="t-j">Stand</div></div></div>
+</div>
+
+<section id="sheet" hidden aria-labelledby="s-why"><div class="in"><p id="s-why"></p><div id="s-score"><span aria-hidden="true"></span><span id="s-said" class="vh"></span></div><p id="s-rec"></p><p id="s-hub" class="hub" role="status" hidden></p><ol id="s-list"></ol><dl id="s-facts"></dl><div id="s-heat"></div><div class="act"><button id="s-next" class="btn main" aria-describedby="s-why s-said s-rec"></button><button id="s-quit" class="btn">Back to the beach</button></div></div></section>
+
+<dialog id="pause" aria-label="Paused"><h2>Paused</h2><div class="stack"><button class="btn main" id="p-go">Keep surfing</button><button class="btn" id="p-set">Settings and controls</button><button class="btn" id="p-quit">Back to the beach</button><a class="btn" href="/#waves">All games</a></div></dialog>
+<dialog id="set" aria-labelledby="h-set"><h2 id="h-set">Settings and controls</h2>
+  <div class="row"><label for="vol">Sound</label><input id="vol" type="range" min="0" max="1" step=".05"></div>
+  <div class="row"><span id="l-q">Graphics</span><div id="quality" class="seg" role="radiogroup" aria-labelledby="l-q"></div></div>
+  <div class="row"><span id="l-c">Camera</span><div id="camera" class="seg" role="radiogroup" aria-labelledby="l-c"></div></div>
+  <table><thead><tr><th scope="col">Move</th><th scope="col" class="k">Keys</th><th scope="col" class="g">Gamepad</th><th scope="col" class="t">On screen</th></tr></thead><tbody>
+    <tr><th scope="row">Paddle, then drive for speed</th><td class="k"><kbd>W</kbd></td><td class="g">Right trigger</td><td class="t">Paddle, then Drive</td></tr>
+    <tr><th scope="row">Stand up</th><td class="k"><kbd>Space</kbd></td><td class="g">A</td><td class="t">Stand</td></tr>
+    <tr><th scope="row">Turn the board</th><td class="k"><kbd>A</kbd> <kbd>D</kbd></td><td class="g">Left stick</td><td class="t">Round pad</td></tr>
+    <tr><th scope="row">Stall, to let the barrel catch you</th><td class="k"><kbd>S</kbd></td><td class="g">Left trigger</td><td class="t">Stall</td></tr>
+    <tr><th scope="row">Crouch, and fly off the lip</th><td class="k">Hold <kbd>Space</kbd></td><td class="g">Hold A</td><td class="t">Hold Jump</td></tr>
+    <tr><th scope="row">Grab the rail in the air</th><td class="k"><kbd>Space</kbd></td><td class="g">A</td><td class="t">Jump</td></tr>
+    <tr><th scope="row">Flip in the air (Freestyle)</th><td class="k"><kbd>W</kbd> <kbd>S</kbd></td><td class="g">Triggers</td><td class="t">Drive, Stall</td></tr>
+    <tr class="nt"><th scope="row">Near or far camera</th><td class="k"><kbd>C</kbd></td><td class="g">Y</td></tr>
+    <tr><th scope="row">Pause</th><td class="k"><kbd>Esc</kbd></td><td class="g">Start</td><td class="t">Pause button</td></tr></tbody></table>
+  <p class="note"><span class="k">The arrow keys work too. </span>Stop turning and the board finds its own line across the wave.</p>
+  <div class="foot"><button class="btn main" id="set-ok">Done</button></div></dialog>
+<div id="fail" role="alert" hidden><p></p><button class="btn main" id="again" onclick="location.reload()">Reload</button></div>
+<script>
+  function noStart() { const f = document.getElementById('fail'); f.firstElementChild.textContent = 'Some of the game files did not load. Check your connection, then reload.'; f.hidden = false; }
+</script>
+<script type="module" src="main.js" onerror="noStart()"></script>
+<noscript>Overhead needs JavaScript to run.</noscript>
+</body>
+</html>

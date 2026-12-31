@@ -1,0 +1,25 @@
+{
+  "name": "game-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node serve.mjs",
+    "test": "node --test tests/unit/",
+    "test:site": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/gabarito": "^6.0.0",
+    "@fontsource-variable/sofia-sans": "^6.0.1",
+    "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.1",
+    "@fontsource/kalam": "^6.0.0",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.41.2",
+    "esbuild": "0.21.5"
+  }
+}
