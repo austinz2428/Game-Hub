@@ -1,7 +1,7 @@
 // Takes the front page's photos inside the games: a wide one and a tall one of each, sharper than the games draw themselves.
 //
 //   node serve.mjs --port 4230 --site .test-site --fresh       after node build.mjs --dev
-//   node tests/photo.mjs                takes all six into site/photo
+//   node tests/photo.mjs                takes all eight into site/photo
 //   node tests/photo.mjs pool chess     only these games
 //   node tests/photo.mjs --try <folder> pool:wide:60,64,68     quick small ones of other moments, to choose from
 //
@@ -10,6 +10,9 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
+import { L } from '../games/football/js/sim.js';
+import { seeded as dealt } from '../shared/random.js';
+import { footballer } from './unit/play.js';
 
 const args = process.argv.slice(2), trying = args[0] === '--try' ? args[1] : '', wanted = args.slice(trying ? 2 : 0);
 const out = trying || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', 'photo');
@@ -56,7 +59,7 @@ function studio({ W, H }) {
 // Math.random from a seed, so that a second take is the same as the first
 function seeded(seed) { let a = seed; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-/* ---------- The three scenes. Each sets window.take = { canvas, go(dt), draw() }, with time 0 at the first frame ---------- */
+/* ---------- The four scenes. Each sets window.take = { canvas, go(dt), draw() }, with time 0 at the first frame ---------- */
 
 const TAKES = {
   chess: {
@@ -252,6 +255,43 @@ slow: (t) => 1 - 0.72 * ease((t + 0.07) / 0.04) * (1 - ease((t - 0.22) / 0.7)), 
       }, o);
     },
   },
+  football: {
+    // Adeyemi heads Ravensmoor in front, sixteen seconds into a match between two robots
+    cam: { wide: '() => ({ p: [4.4, 0.85, 2.6], l: [0.2, 1.64, 1.43], f: 33.5, far: 4.9 })', tall: '() => ({ p: [4.3, 0.5, 2.8], l: [0.05, 0.4, 0.16], f: 59, far: 4.9 })' },
+    moment: 30, frames: 60, path: '/play/football/?board=football.amateur', sub: 8, shutter: 0.35, seed: 69, header: 978,
+    async before(page) {
+      await page.route('**/api/run/*', (r) => r.fulfill({ json: { body: JSON.stringify({ seed: this.seed }), sig: '' } }));
+      await page.addInitScript(() => { window.__test = 1; if (location.pathname.includes('football')) localStorage.setItem('matchday.here', '{"quality":"high"}'); });
+    },
+    async set(page, o) {
+      await page.waitForFunction(() => window.game?.mode === 'menu', null, { timeout: 30000 });
+      await page.evaluate(() => { window.requestAnimationFrame = () => 0; game.gfx.q.px = 2; game.gfx.resize(); });
+      await page.waitForTimeout(500);
+      await page.evaluate(() => game.startMatch());
+      await page.waitForFunction(() => game.M);
+      // Runs the match in the page's own steps up to a second before the header
+      return page.evaluate(`((o) => {
+        const G = game, { M, D, gfx, stage } = G, act = (() => { const L = ${L}; return ${footballer}; })()((${dealt})(${this.seed})), idle = { x: 0, z: 0, sprint: false, held: {}, hit: {} };
+        const input = () => (M.mark ? idle : act(M)), render = gfx.render.bind(gfx); gfx.render = () => {}; G.input.take = input;
+        D.shT = 99; G.step(0.0001); // past the walk out
+        while (M.n < ${this.header} - Math.round(60 * (1 + o.pre))) { if (M.mark) M.carryOn(); else { M.step(input()); M.ev.length = 0; } }
+        D.goal = () => {}; D.later = null; D.frame = () => {}; D.shot = 'photo';
+        for (const l of [gfx.key, gfx.f2, gfx.hemi]) l.intensity *= 1.3; gfx.mOut.uniforms.sat.value = 1.2; // a photo behind a dark edge can take more light than a match
+        const hero = M.pl.find((p) => p.team === 0 && p.d.num === 9), s = M.teams[0].dir;
+        let at = null; // where the header happens: the camera stands still
+        const go = (dt) => { for (let left = dt; left > 1e-9; left -= 1 / 120) G.step(Math.min(left, 1 / 120)); D.shot = 'photo'; if (M.n <= ${this.header}) at = [hero.x, hero.z]; };
+        const draw = () => {
+          const k = window.CAM.path(0), c = gfx.cam, P = (v) => [at[0] + v[0] * s, v[1], at[1] + v[2] * s];
+          c.position.set(...P(k.p)); c.fov = k.f; c.lookAt(...P(k.l)); c.updateProjectionMatrix(); c.updateMatrixWorld();
+          gfx.dof = k.dof ?? 2.2; gfx.dofDist = k.far; gfx.shadowR = 14; gfx.focus.set(at[0], 0, at[1]); gfx.fade = 0;
+          for (const q of G.people) q.detail(true);
+          stage.mk.visible = stage.mk2.visible = stage.ld.visible = false; stage.update(0, true, gfx.focus, gfx.q.grass); render(0);
+        };
+        window.take = { canvas: document.getElementById('game'), go, draw };
+        return { size: [gfx.W, gfx.H], hero: hero.d.name, n: M.n };
+      })(${JSON.stringify(o)})`);
+    },
+  },
 };
 
 /* ---------- Taking them ---------- */
@@ -263,6 +303,7 @@ async function shoot(name, shape, frames) {
   page.on('pageerror', (e) => console.log(name, 'page error:', e.message));
   await page.addInitScript(seeded, 7);
   if (g.patch) await page.route('**/main.js', async (r) => { const res = await r.fetch(), body = await res.text(), now = g.patch(body); if (now === body) console.log(name, 'the patch found nothing to change'); await r.fulfill({ response: res, body: now }); });
+  if (g.before) await g.before(page);
   await page.goto(url + g.path);
   await page.addStyleTag({ content: 'body > *:not(canvas) { visibility: hidden !important; }' });
   await page.evaluate((c) => { window.CAM = eval(`(${c})`); }, process.env.CAM || `{ path: ${g.cam[shape]} }`);

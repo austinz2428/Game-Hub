@@ -67,7 +67,7 @@ test('pointing at a line of the menu changes the photo behind it', async ({ page
   await photoIs(page, 'pool'); // there is always a photo
   await expect(lit(page)).toHaveText('Pool Hall');
   const colours = new Set();
-  for (const [id, name] of [['chess', 'Across the board'], ['waves', 'Overhead'], ['pool', 'Pool Hall'], ['chess', 'Across the board']]) {
+  for (const [id, name] of [['chess', 'Across the board'], ['waves', 'Overhead'], ['football', 'Matchday'], ['pool', 'Pool Hall'], ['chess', 'Across the board']]) {
     await line(name).hover();
     await photoIs(page, id);
     await expect(lit(page)).toHaveText(name);
@@ -75,7 +75,7 @@ test('pointing at a line of the menu changes the photo behind it', async ({ page
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('.menu .on')).color === getComputedStyle(document.querySelector('.brand rect')).fill)).toBe(true); // the logo takes the game's colour
     colours.add(await lit(page).evaluate((a) => getComputedStyle(a).color));
   }
-  expect(colours.size).toBe(3);
+  expect(colours.size).toBe(4);
   expect(await page.locator('.photos img').evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(2000);
   // It stays when the pointer leaves, and Leaderboards keeps it
   await page.mouse.move(1200, 500);
@@ -120,7 +120,9 @@ test('the menu and the leaderboards work from the keyboard', async ({ page }) =>
   await expect(line('Leaderboards')).toBeFocused(); // round the top to the bottom
   await photoIs(page, 'pool');
   await page.keyboard.press('Shift+Tab');
-  await expect(lit(page)).toHaveText('Overhead');
+  await expect(lit(page)).toHaveText('Matchday');
+  await page.keyboard.press('ArrowUp');
+  await photoIs(page, 'waves');
   await page.keyboard.press('ArrowUp');
   await photoIs(page, 'chess');
   await line('Leaderboards').focus();

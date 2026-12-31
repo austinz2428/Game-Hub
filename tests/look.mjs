@@ -13,12 +13,12 @@ const make = async (p) => { await toWay(p); await p.getByRole('radio', { name: /
 const inGame = async (p, f) => { await p.waitForTimeout(2500); await p.evaluate(() => { openAccount('Put your score on the board'); }); p.inGame = true; await f(p); };
 const account = (pane) => async (p) => { await make(p); await p.goto(`${url}/account/#${pane}`); await p.locator('.sheet h2').waitFor(); };
 const SHOTS = {
-  menu: [D, '/'], pool: [D, '/#pool'], chess: [D, '/#chess'], waves: [D, '/#waves'], today: [D, '/#pool.today'], board: [D, '/#chess.easy'], wide: [[2200, 1100], '/#waves'], small: [[1180, 620], '/#pool'], tablet: [[820, 1180], '/#chess'], side: [[844, 390], '/#chess'],
-  'menu-p': [P, '/'], 'pool-p': [P, '/#pool'], 'chess-p': [P, '/#chess'], 'waves-p': [P, '/#waves'], 'board-p': [P, '/#waves.today'],
+  menu: [D, '/'], pool: [D, '/#pool'], chess: [D, '/#chess'], waves: [D, '/#waves'], football: [D, '/#football'], today: [D, '/#pool.today'], board: [D, '/#chess.easy'], wide: [[2200, 1100], '/#waves'], small: [[1180, 620], '/#pool'], tablet: [[820, 1180], '/#chess'], side: [[844, 390], '/#chess'],
+  'menu-p': [P, '/'], 'pool-p': [P, '/#pool'], 'chess-p': [P, '/#chess'], 'waves-p': [P, '/#waves'], 'football-p': [P, '/#football'], 'board-p': [P, '/#waves.today'],
   join: [D, '/#pool', openJoin], code: [D, '/#pool', mail], player: [D, '/#chess', toPlayer], way: [D, '/#waves', toWay], ready: [D, '/#pool', make],
   enter: [D, '/#pool', (p) => p.getByRole('button', { name: 'Sign in' }).click()], 'player-p': [P, '/#pool', toPlayer], 'code-p': [P, '/#pool', mail],
   profile: [D, '/', account('profile')], email: [D, '/', account('email')], security: [D, '/', account('security')], scores: [D, '/', account('scores')], 'profile-p': [P, '/', account('profile')], 'security-p': [P, '/', account('security')],
-  ...Object.fromEntries(['pool', 'chess', 'waves'].flatMap((g) => [[`in-${g}`, [D, `/play/${g}/`, (p) => inGame(p, toPlayer)]], [`way-${g}`, [D, `/play/${g}/`, (p) => inGame(p, toWay)]]])),
+  ...Object.fromEntries(['pool', 'chess', 'waves', 'football'].flatMap((g) => [[`in-${g}`, [D, `/play/${g}/`, (p) => inGame(p, toPlayer)]], [`way-${g}`, [D, `/play/${g}/`, (p) => inGame(p, toWay)]]])),
   gate: [D, '/account/'], inbox: [D, '/api/mail'], lost: [D, '/nothing'],
 };
 const names = Object.keys(SHOTS).filter((n) => !only.length || only.includes(n));

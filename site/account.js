@@ -1,4 +1,4 @@
-// The account window: making an account, signing in, and confirming it's you. The hub and all three games open this same
+// The account window: making an account, signing in, and confirming it's you. The hub and all four games open this same
 // window. It lives in a shadow root, so a game's own styles can't reach it, and takes its look from a few --hub-
 // properties the page sets. Looking after an account is done on its own page, /account/.
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';

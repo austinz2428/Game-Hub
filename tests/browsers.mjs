@@ -1,4 +1,4 @@
-// Other browsers have to work out exactly the same shots, moves and waves as the server does. This plays each game in
+// Other browsers have to work out exactly the same shots, moves, waves and matches as the server does. This plays each game in
 // WebKit and in the Firefox installed here, then replays the logs in Node: node tests/browsers.mjs (needs a --dev server).
 // WEBKIT names a WebKit of Playwright's that is installed already.
 import { spawn } from 'node:child_process';
@@ -9,16 +9,17 @@ import path from 'node:path';
 import { webkit } from '@playwright/test';
 import { format, boardOf } from '../shared/boards.js';
 import { replay } from '../shared/replay.js';
-import { playChess, playPool, rideWave } from './site/hub.js';
+import { playChess, playMatch, playPool, rideWave } from './site/hub.js';
 
 const url = process.env.HUB || 'http://localhost:4200', FIREFOX = 'C:/Program Files/Mozilla Firefox/firefox.exe';
 const { ws: Socket } = createRequire(import.meta.url)(path.resolve('node_modules/playwright-core/lib/utilsBundle.js'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PLAN = {
-  pool: { path: '/play/pool/?board=pool.nine', start: 'go', ready: 'window.game?.phase === "menu"', begun: 'game.phase === "aim"', play: playPool },
-  chess: { path: '/play/chess/?board=chess.easy', start: 'today', ready: 'document.body.classList.contains("ready")', begun: 'dev.game.phase === "play"', play: playChess },
-  waves: { path: '/play/waves/?board=waves.kaimana', start: 'heat', ready: 'window.game?.state === "menu"', begun: 'game.state === "ride"', play: rideWave },
+  pool: { path: '/play/pool/?board=pool.nine', start: '#go', ready: 'window.game?.phase === "menu"', begun: 'game.phase === "aim"', play: playPool },
+  chess: { path: '/play/chess/?board=chess.easy', start: '#today', ready: 'document.body.classList.contains("ready")', begun: 'dev.game.phase === "play"', play: playChess },
+  waves: { path: '/play/waves/?board=waves.kaimana', start: '#heat', ready: 'window.game?.state === "menu"', begun: 'game.state === "ride"', play: rideWave },
+  football: { path: '/play/football/?board=football.amateur', start: '#menu [data-do=start]', ready: 'window.game?.mode === "menu"', begun: 'window.game.run', play: playMatch },
 };
 
 async function check(browser, game, visit, evaluate) {
@@ -26,14 +27,14 @@ async function check(browser, game, visit, evaluate) {
   await visit(url + plan.path);
   await until(plan.ready); await wait(600);
   for (let go = 0; go < 5; go++) {
-    if (go) await evaluate('document.getElementById("again").click()'); else await evaluate(`document.getElementById("${plan.start}").click()`);
+    if (go) await evaluate('document.getElementById("again").click()'); else await evaluate(`document.querySelector("${plan.start}").click()`);
     await until(plan.begun);
-    await evaluate(`(${plan.play})(true).then(() => 1)`);
+    await evaluate(typeof plan.play === 'string' ? `${plan.play}.then(() => 1)` : `(${plan.play})(true).then(() => 1)`);
     await wait(1500);
     const last = JSON.parse(await evaluate('JSON.stringify(window.lastRun || null)'));
     if (!last) continue; // lost, which doesn't count
     const board = boardOf(last.board), { score } = replay(board.game, last.setup, last.log);
-    const shown = await evaluate({ pool: 'String(game.s.shots)', chess: 'document.getElementById("resultWhy").textContent.match(/\\d+/)[0]', waves: 'document.getElementById("s-said").textContent.split(" ")[1]' }[game]);
+    const shown = await evaluate({ pool: 'String(game.s.shots)', chess: 'document.getElementById("resultWhy").textContent.match(/\\d+/)[0]', waves: 'document.getElementById("s-said").textContent.split(" ")[1]', football: '((t, s) => `${t[s].score}–${t[1 - s].score}`)(game.M.teams, game.M.o.human)' }[game]);
     const same = shown === format(board, score).split(' ')[0];
     console.log(`${same ? 'ok    ' : 'WRONG '} ${browser} ${game}: shows ${shown}, replayed ${format(board, score)}`);
     if (!same) process.exitCode = 1;

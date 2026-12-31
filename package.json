@@ -16,7 +16,8 @@
     "@fontsource/kalam": "^6.0.0",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "three-r188": "npm:three@^0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "1.41.2",

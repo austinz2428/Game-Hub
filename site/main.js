@@ -94,6 +94,7 @@ function openBoard(game, name) {
     if (!calm.matches) sheet.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, .9, .25, 1)' });
     if (!calm.matches) sheet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, pseudoElement: '::backdrop' });
   }
+  $('.which [aria-current]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
   pick(name);
 }
 async function closeBoard() {
@@ -153,7 +154,7 @@ function foot() {
   const board = boardOf(idOf()), go = $('#go');
   if (board.date) {
     const m = Math.max(1, Math.ceil((dayEnds(day) - Date.now()) / 60000)), h = Math.floor(m / 60);
-    $('.asks').textContent = `${dailyText(on, day)} Ends in ${[h && `${h} h`, (m % 60 || !h) && `${m % 60} min`].filter(Boolean).join(' ')}.`;
+    $('.asks').textContent = `${dailyText(on, day)} Ends in ${[h && `${h}\u00a0h`, (m % 60 || !h) && `${m % 60}\u00a0min`].filter(Boolean).join(' ')}.`;
   } else $('.asks').textContent = `${board.asks}. ${GAMES[on].how}`;
   go.textContent = board.date ? 'Play today’s challenge' : 'Play for this board'; go.href = `${GAMES[on].path}${board.date ? '?daily' : `?board=${idOf()}`}`;
 }

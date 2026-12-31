@@ -33,7 +33,7 @@ export async function results(env, now = Date.now()) {
   const { results: rows } = await env.DB.prepare(`SELECT u.id, u.email, s.board, s.place,
       (SELECT COUNT(*) FROM scores o JOIN users p ON p.id = o.user_id WHERE o.board = s.board AND p.hidden = 0 AND o.user_id <> s.user_id AND (o.place < s.place OR (o.place = s.place AND o.set_at < s.set_at))) + 1 AS rank,
       (SELECT COUNT(*) FROM scores o WHERE o.board = s.board) AS players
-    FROM scores s JOIN users u ON u.id = s.user_id WHERE s.board IN (?, ?, ?) AND u.mail_results = 1 AND u.email IS NOT NULL ORDER BY u.id, s.board LIMIT 3000`).bind(...boards).all();
+    FROM scores s JOIN users u ON u.id = s.user_id WHERE s.board IN (${boards.map(() => '?')}) AND u.mail_results = 1 AND u.email IS NOT NULL ORDER BY u.id, s.board LIMIT 3000`).bind(...boards).all();
   const people = new Map();
   for (const r of rows) people.set(r.id, [...(people.get(r.id) || []), r]);
   for (const [id, mine] of people) {

@@ -27,6 +27,7 @@ const KEPT = {
   pool: ['eight-ball'],
   chess: ['atb', 'atb.game'],
   waves: ['overhead.best', 'overhead.rides', 'overhead.roamed', 'overhead.spot', 'overhead.look', 'overhead.stance', 'overhead.view'],
+  football: ['matchday.v1'],
 };
 const local = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },

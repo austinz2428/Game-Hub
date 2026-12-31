@@ -27,4 +27,11 @@ for (const [w, h, tag] of [[1280, 800, ''], [390, 844, '-phone']]) {
     await page.locator('#s-hub').getByText(/puts you|still/).waitFor({ timeout: 20000 }).catch(() => {}); await page.waitForTimeout(1500);
     await page.screenshot({ path: `${out}/r-waves${tag}.png` });
   });
+  test(`football${tag}`, async ({ page, hub }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await sign(page, hub, 'Mia'); await page.goto('/play/football/?daily');
+    await page.waitForFunction(() => window.game?.run); await hub.match();
+    await page.locator('#hubline').getByText(/puts you|still/).waitFor({ timeout: 20000 }).catch(() => {}); await page.waitForTimeout(700);
+    await page.screenshot({ path: `${out}/r-football${tag}.png` });
+  });
 }

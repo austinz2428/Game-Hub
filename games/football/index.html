@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0c1019">
+<title>Matchday</title>
+<meta name="description" content="Eleven-a-side football in the browser: single matches and a knockout cup with clubs and 25 national teams, on a keyboard, a gamepad or a touch screen.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="game" aria-label="Football match"></canvas>
+<div id="hud" hidden></div>
+<div id="wipe" aria-hidden="true"><i></i><i></i><img alt=""></div>
+<main id="ui"></main>
+<div id="touch" hidden></div>
+<section id="load" aria-live="polite">
+  <svg viewBox="-62 -40 124 80" aria-hidden="true"><g fill="none" stroke-linecap="square"><path pathLength="1" d="M0-34H-52.5V34H0"/><path pathLength="1" d="M0-34H52.5V34H0"/><path pathLength="1" d="M0-34V34"/><circle pathLength="1" r="9.15"/><path pathLength="1" d="M-52.5-20.2H-36V20.2H-52.5M-52.5-9.2H-47V9.2H-52.5M-36-7.3A9.15 9.15 0 0 1-36 7.3"/><path pathLength="1" d="M52.5-20.2H36V20.2H52.5M52.5-9.2H47V9.2H52.5M36-7.3A9.15 9.15 0 0 0 36 7.3"/></g></svg>
+  <h1>Matchday</h1><p id="loadmsg" role="status">Loading players and stadium</p>
+</section>
+<script>
+  window.fail = function (msg) { var l = document.getElementById('load'); l.className = 'error'; l.hidden = false; document.getElementById('loadmsg').textContent = msg; if (!l.querySelector('button')) { var b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Try again'; b.onclick = function () { location.reload(); }; l.appendChild(b); b.focus(); } };
+</script>
+<script type="module" src="main.js" onerror="fail('Some of the game’s files did not load. Check your connection, then try again.')"></script>
+</body>
+</html>

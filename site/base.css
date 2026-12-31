@@ -6,6 +6,7 @@
 /* Each game is named in the lettering it uses itself */
 @font-face { font-family: 'Pool Hall'; src: url(../games/pool/fonts/alfa-slab-one.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Overhead'; src: url(../games/waves/fonts/archivo-latin-standard-normal.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: 'Matchday'; src: url(../games/football/fonts/sairaextracondensed-800-latin.woff2) format('woff2'); font-weight: 800; font-display: swap; }
 
 :root {
   --ink: #17122b; --paper: #fffaf0; --page: #f7b92f; --gap: 14px; --r: 22px; --ease: cubic-bezier(.25, .9, .25, 1);
@@ -16,6 +17,7 @@
 .pool { --own: #f7b92f; --name: 400 1em/.9 'Pool Hall', serif; --stretch: 100%; --track: -.01em; }
 .chess { --own: #c6a8fa; --name: 800 1em/.84 'Gabarito Variable', sans-serif; --stretch: 100%; --track: -.035em; }
 .waves { --own: #68ddc7; --name: 800 1em/.9 'Overhead', sans-serif; --stretch: 125%; --track: -.045em; }
+.football { --own: #ff8f6e; --name: 800 1em/.9 'Matchday', 'Arial Narrow', sans-serif; --stretch: 100%; --track: 0; }
 
 * { margin: 0; }
 html { font-size: clamp(16px, calc(.42vw + 11px), 21px); background: var(--page); -webkit-text-size-adjust: 100%; }
@@ -27,13 +29,13 @@ hub-account { --hub-bg: var(--paper); --hub-ink: var(--ink); --hub-accent: var(-
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; }
 .mark { display: flex; align-items: center; gap: .6rem; padding: 4px 6px 4px 2px; border-radius: 10px; color: inherit; font: 900 1.85rem/1 var(--figures); letter-spacing: -.01em; text-decoration: none; }
-.mark svg { width: 34px; height: 24px; } .mark rect { fill: var(--ink); } :is(.mark, .brand) rect { height: 24px; rx: 5px; transition: x .5s var(--ease), width .5s var(--ease); }
-/* Three screens, the wide one is whichever game is on */
-:is(.mark, .brand) rect:nth-child(1) { x: 0; width: 18px; } :is(.mark, .brand) rect:nth-child(2) { x: 21px; width: 5px; } :is(.mark, .brand) rect:nth-child(3) { x: 29px; width: 5px; }
-[data-game=chess] :is(.mark, .brand) rect:nth-child(1), [data-game=waves] :is(.mark, .brand) rect:nth-child(1) { width: 5px; } [data-game=chess] :is(.mark, .brand) rect:nth-child(2) { x: 8px; width: 18px; }
-[data-game=waves] :is(.mark, .brand) rect:nth-child(2) { x: 8px; } [data-game=waves] :is(.mark, .brand) rect:nth-child(3) { x: 16px; width: 18px; }
+.mark svg { width: 38px; height: 24px; } .mark rect { fill: var(--ink); } :is(.mark, .brand) rect { height: 24px; rx: 5px; transition: x .5s var(--ease), width .5s var(--ease); }
+/* Four screens, the wide one is whichever game is on */
+:root { --on: 0; } [data-game=chess] { --on: 1; } [data-game=waves] { --on: 2; } [data-game=football] { --on: 3; }
+:is(.mark, .brand) rect { --i: 0; --off: calc(var(--i) - var(--on)); x: calc((7 * var(--i) + 12.5 * clamp(0, var(--off), 1)) * 1px); width: calc((17 - 12.5 * min(1, max(var(--off), -1 * var(--off)))) * 1px); }
+:is(.mark, .brand) rect:nth-child(2) { --i: 1; } :is(.mark, .brand) rect:nth-child(3) { --i: 2; } :is(.mark, .brand) rect:nth-child(4) { --i: 3; }
 .top nav { display: flex; align-items: center; gap: 6px; min-width: 0; } .top :is(.btn, .mark) { white-space: nowrap; }
-@media (max-width: 860px) { .mark { gap: .5rem; font-size: 1.6rem; } .mark svg { width: 30px; } .top { gap: 6px; } .top nav { gap: 4px; } .top .btn { padding-inline: .85rem; } .top .quiet { padding-inline: .5rem; } }
+@media (max-width: 860px) { .mark { gap: .5rem; font-size: 1.6rem; } .mark svg { width: 33px; } .top { gap: 6px; } .top nav { gap: 4px; } .top .btn { padding-inline: .85rem; } .top .quiet { padding-inline: .5rem; } }
 .me-link { display: flex; align-items: center; gap: .6rem; min-width: 0; min-height: 46px; padding: 4px 1.05rem 4px 5px; border-radius: 99px; color: inherit; font-weight: 700; text-decoration: none; background: color-mix(in srgb, var(--ink) 11%, transparent); transition: background .15s; }
 .me-link:hover { background: color-mix(in srgb, var(--ink) 20%, transparent); } .me-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .me-link .badge { width: 36px; height: 36px; }
 

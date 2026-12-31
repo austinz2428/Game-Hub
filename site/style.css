@@ -27,19 +27,19 @@ html:has(.hub) { background: #0c081a; }
 .keys kbd { display: grid; place-items: center; min-width: 1.65rem; height: 1.65rem; padding: 0 .45rem; border-radius: 7px; background: rgb(255 250 240 / .16); font: inherit; font-size: .88rem; } .keys kbd:last-of-type { margin-right: .35rem; }
 @media (hover: none), (max-height: 480px) { .keys { display: none; } }
 
-.arrive .brand { animation: rise .7s var(--ease) backwards; } .arrive .menu li { animation: rise .5s var(--ease) backwards; animation-delay: calc(.12s + var(--n, 0) * .05s); } .arrive .menu li:nth-child(2) { --n: 1; } .arrive .menu li:nth-child(3) { --n: 2; } .arrive .menu li:nth-child(4) { --n: 3; }
+.arrive .brand { animation: rise .7s var(--ease) backwards; } .arrive .menu li { animation: rise .5s var(--ease) backwards; animation-delay: calc(.12s + var(--n, 0) * .05s); } .arrive .menu li:nth-child(2) { --n: 1; } .arrive .menu li:nth-child(3) { --n: 2; } .arrive .menu li:nth-child(4) { --n: 3; } .arrive .menu li:nth-child(5) { --n: 4; }
 @keyframes rise { from { transform: translateX(-24px); opacity: 0; } }
 
 /* ---------- Leaderboards: a sheet in the game's colour, beside its photo ---------- */
 .board { width: min(29rem, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--own); color: var(--ink); overflow: hidden; transition: background .3s; }
 .board::backdrop { background: rgb(12 8 26 / .34); }
-.sheet { height: 100%; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; padding: 14px 28px calc(22px + env(safe-area-inset-bottom)); }
+.sheet { height: 100%; display: grid; grid-template: auto auto auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: 14px 28px calc(22px + env(safe-area-inset-bottom)); }
 .head { display: flex; align-items: center; gap: 1rem; } .head h2 { font-size: 1.75rem; outline: 0; } .head .state { margin-left: auto; }
 .shut { display: grid; place-items: center; width: 46px; height: 46px; margin-right: -10px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: background .15s; } .shut:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); } .shut svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .state { display: flex; align-items: center; gap: .45rem; font-weight: 650; } .state:not(:empty)::before { content: ''; width: .62rem; height: .62rem; border-radius: 50%; background: var(--ink); } .state[data-now=live]::before { background: #d3202a; animation: beat 2.2s infinite; }
 @keyframes beat { 0% { box-shadow: 0 0 0 0 rgb(211 32 42 / .55); } 60%, 100% { box-shadow: 0 0 0 9px rgb(211 32 42 / 0); } }
-.which { --w: min(1.12rem, 4.5vw); display: flex; gap: min(1.15rem, 3.2vw); margin-top: .5rem; white-space: nowrap; }
-.which button { padding: .5rem 0 .45rem; border: 0; border-bottom: 4px solid transparent; background: none; font: var(--name); font-stretch: var(--stretch); letter-spacing: var(--track); font-size: var(--w); line-height: 1.2; opacity: .66; cursor: pointer; transition: opacity .15s, border-color .15s; } .which .chess { font-size: calc(var(--w) * 1.1); } .which .waves { font-size: calc(var(--w) * .93); }
+.which { --w: clamp(14.5px, 3.8vw, 1.02rem); display: flex; gap: min(1rem, 2.6vw); margin-top: .5rem; white-space: nowrap; }
+.which button { padding: .5rem 0 .45rem; border: 0; border-bottom: 4px solid transparent; background: none; font: var(--name); font-stretch: var(--stretch); letter-spacing: var(--track); font-size: var(--w); line-height: 1.2; opacity: .66; cursor: pointer; transition: opacity .15s, border-color .15s; } .which .chess { font-size: calc(var(--w) * 1.1); } .which .waves { font-size: calc(var(--w) * .93); } .which .football { font-size: calc(var(--w) * 1.24); line-height: .97; }
 .which button:hover { opacity: 1; } .which button[aria-current] { opacity: 1; border-color: var(--ink); }
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: .7rem -4px 0; }
 .tabs button { min-height: 2.5rem; padding: 0 .66rem; border: 0; border-radius: 99px; background: none; font-weight: 650; cursor: pointer; transition: background .15s, color .15s; } .tabs button:hover { background: color-mix(in srgb, var(--ink) 13%, transparent); } .tabs button[aria-selected=true] { background: var(--ink); color: var(--own); }
@@ -71,6 +71,6 @@ html:has(.hub) { background: #0c081a; }
 }
 @media (max-width: 860px) {
   html { font-size: 17px; } .hub .top { height: 62px; }
-  .sheet { padding-inline: 20px; } .tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -20px; padding: 0 16px; scrollbar-width: none; } .tabs button { flex: none; padding: 0 .82rem; }
+  .sheet { padding-inline: 20px; } .which { overflow-x: auto; margin-inline: -20px; padding-inline: 20px; scrollbar-width: none; } .tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -20px; padding: 0 16px; scrollbar-width: none; } .tabs button { flex: none; padding: 0 .82rem; }
 }
 @media (prefers-reduced-motion: reduce) { .photos img, .arrive * { animation: none !important; } }

@@ -2,17 +2,22 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test as base } from '@playwright/test';
+import { L } from '../../games/football/js/sim.js';
+import { footballer } from '../unit/play.js';
 
 // Adds a device that can keep passkeys, a way to make an account and read its email, and robots that play each game in
 // its own page.
 
 const STATE = process.env.HUB_STATE || path.join(tmpdir(), 'game-hub-4210');
-/** Runs one statement on the test server's database, for what would take a day or a leaderboard full of people to happen. */
-export function sql(text, ...values) {
-  const run = spawnSync('python', ['tests/db.py', STATE, text, JSON.stringify(values)], { encoding: 'utf8' });
+const db = (...args) => {
+  const run = spawnSync('python', ['tests/db.py', STATE, ...args], { encoding: 'utf8' });
   if (run.status) throw new Error(run.stderr || String(run.error));
   return JSON.parse(run.stdout);
-}
+};
+/** Runs one statement on the test server's database, for what would take a day or a leaderboard full of people to happen. */
+export const sql = (text, ...values) => db(text, JSON.stringify(values));
+/** The same permission to play, given out that many seconds earlier. The server doesn't believe a match of nine minutes that took one. */
+export const older = (ticket, seconds) => db('--age', JSON.stringify(ticket), String(seconds));
 
 let made = 0;
 export const newEmail = (name = 'someone') => `${name.toLowerCase().split(' ')[0]}.${Date.now().toString(36)}${process.pid}${++made}@example.com`;
@@ -91,6 +96,11 @@ export const test = base.extend({
       pool: () => page.evaluate(playPool),
       chess: () => page.evaluate(playChess),
       wave: () => page.evaluate(rideWave),
+      match: async () => {
+        const ticket = older(await page.evaluate(() => window.thisRun.ticket), 900);
+        await page.evaluate((t) => { window.thisRun.ticket = t; }, ticket);
+        return page.evaluate(playMatch);
+      },
     };
     await use(hub);
     expect(faults.filter((f) => !expected.some((re) => re.test(f)))).toEqual([]);
@@ -149,3 +159,20 @@ export async function rideWave() {
   }
   return document.getElementById('s-said').textContent;
 }
+
+/** Plays the match on the pitch to its end, in the page's own input, faster than the clock. Skips what can be skipped. */
+export const playMatch = `(async () => {
+  const L = ${L}, { game: G } = window, act = (${footballer})(Math.random), rest = (ms) => new Promise((r) => setTimeout(r, ms)), idle = { x: 0, z: 0, sprint: false, held: {}, hit: {} };
+  G.input.take = () => (G.M.mark ? idle : act(G.M));
+  const { render } = G.gfx; G.gfx.render = () => {};
+  for (let i = 0; !document.getElementById('full').classList.contains('on'); i++) {
+    if (G.mode === 'intro') G.D.shT = 99;
+    if (G.mode === 'pause') document.querySelector('[data-do=resume]').click();
+    if (G.mode === 'break' && document.getElementById('half').classList.contains('on')) document.querySelector('#half [data-do=second]').click();
+    if (G.D?.canSkip) G.D.skip();
+    G.step(0.05);
+    if (i % 40 === 0) await rest(0);
+  }
+  G.gfx.render = render; delete G.input.take;
+  return { score: G.M.teams.map((t) => t.score), side: G.M.o.human, steps: G.M.n };
+})()`;

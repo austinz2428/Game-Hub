@@ -8,6 +8,10 @@ for i, (n, b) in enumerate(people):
     tag = hashlib.md5(n.encode()).hexdigest()[:16]; ids.append('seed' + tag)
     c.execute('INSERT OR IGNORE INTO users (id, tag, name, created, badge) VALUES (?,?,?,?,?)', ('seed' + tag, tag, n, now - i * 86400000 * 3, b))
 boards = {'pool.eight': (9, 22, 1), 'pool.nine': (4, 15, 1), 'pool.ten': (8, 20, 1), 'pool.snooker': (22, 61, -1), 'chess.easy': (14, 40, 1), 'chess.medium': (21, 58, 1), 'chess.hard': (33, 70, 1), 'waves.kaimana': (520, 962, -1), 'waves.reef': (480, 940, -1), 'waves.outer': (510, 985, -1), f'daily.{day}.pool': (8, 19, 1), f'daily.{day}.chess': (22, 51, 1), f'daily.{day}.waves': (610, 948, -1)}
-for b, (lo, hi, sign) in boards.items():
-    for i in random.sample(ids, random.randint(7, 13)): c.execute('INSERT OR REPLACE INTO scores VALUES (?,?,?,?)', (b, i, sign * random.randint(lo, hi), now - random.randint(0, 9) * 3600000))
+wins = {'football.amateur': 5, 'football.pro': 3, 'football.legend': 2, f'daily.{day}.football': 3}  # the biggest win on each board
+def score(b):
+    if b not in wins: lo, hi, sign = boards[b]; return sign * random.randint(lo, hi)
+    by, against = random.randint(0, wins[b]), random.choice((0, 0, 0, 1, 1, 2)); return -(by * 100 + by + against)
+for b in [*boards, *wins]:
+    for i in random.sample(ids, random.randint(7, 13)): c.execute('INSERT OR REPLACE INTO scores VALUES (?,?,?,?)', (b, i, score(b), now - random.randint(0, 9) * 3600000))
 c.commit(); print(len(people), 'players')

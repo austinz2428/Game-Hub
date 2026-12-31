@@ -4,7 +4,7 @@
 
 <h1 align="center">Game Hub</h1>
 
-Three browser games in one menu, with one account, live leaderboards and a new challenge every day.
+Four browser games in one menu, with one account, live leaderboards and a new challenge every day.
 
 ![The title screen: the Game Hub logo and a short menu over a photo of a pool break](assets/screenshot.jpg)
 
@@ -15,8 +15,9 @@ The front page is a title screen: the logo, a short list, and a full-screen phot
 - **Overhead**: big-wave surfing
 
 ![A game of chess in progress against Duska, a night moth, at a table in a library](assets/chess.jpg)
+- **Matchday**: football under floodlights, with clubs, national teams and a cup
 
-![Today's leaderboard for Overhead, with made-up players](assets/leaderboards.jpg)
+![Today's leaderboard for Matchday, with made-up players](assets/leaderboards.jpg)
 
 ## Play it here
 
@@ -31,14 +32,14 @@ One Cloudflare Worker serves the pages and the API.
 | Folder | What is in it |
 | --- | --- |
 | `site/` | The front page, the account page, the account window, and `hub.js`, which each game uses to talk to the hub |
-| `games/` | The three games, adapted from their own projects |
+| `games/` | The four games, adapted from their own projects |
 | `server/` | The Worker: accounts, emails, saves, and `board.js`, the Durable Object behind each leaderboard |
 | `assets/` | The logo, which is also the site's icon, the link preview, and the pictures above |
 | `shared/` | What the browser and the server must agree on: boards, daily challenges, badges, password rules, and replaying a run |
 
 Accounts, saved progress and scores are in a D1 database. Every leaderboard has its own Durable Object, which hands out runs, checks them, and sends new standings to everyone looking at the board.
 
-A browser never sends a score. It gets a signed ticket that says which rack, game or wave to play, and sends back what the player did. The server plays that again and works out the score itself. A ticket counts once, and a run has to have taken as long as it would in real life. This stops made-up scores, but not somebody who lets a chess engine or a bot play for them.
+A browser never sends a score. It gets a signed ticket that says which rack, game, wave or match to play, and sends back what the player did. The server plays that again and works out the score itself. A ticket counts once, and a run has to have taken as long as it would in real life. This stops made-up scores, but not somebody who lets a chess engine or a bot play for them.
 
 The replay only works if every browser and the server get exactly the same numbers, so the game rules use the maths in `shared/fix.js` instead of `Math.sin` and the like.
 
@@ -87,8 +88,14 @@ Wrangler needs Node 22 or newer. Passkeys belong to the address they were made o
 
 ## Credits
 
-- Surfers: made with MakeHuman / MPFB assets (CC0)
+- Surfers and footballers: made with MakeHuman / MPFB assets (CC0)
+- Running and kicking motion: Carnegie Mellon University motion capture database, mocap.cs.cmu.edu (created with funding from NSF EIA-0196217)
 - Sea sounds: ["Oceanwavescrushing"](https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg) by Luftrum ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cut and looped); public domain: [strong sea waves, Brighton](https://archive.org/details/aporee_27515_31722) by RorySmith, [wave punch, Funchal](https://archive.org/details/aporee_28097_32376) by maciej janasik, [under water, Tenby](https://archive.org/details/aporee_52930_60490) by david.j.pitt
 - Table sounds: [Pool And Billiards SFX](https://papapleygames.itch.io/pool-and-billiards) by Suraj Kispotta (CC0)
 - [three.js](https://threejs.org), PeerJS and [SimpleWebAuthn](https://simplewebauthn.dev) (MIT)
-- Typefaces, all under the SIL Open Font License: [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), [Gabarito](https://github.com/naipefoundry/gabarito), Alfa Slab One, Archivo, Barlow and Kalam
+- Typefaces, all under the SIL Open Font License: [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), [Gabarito](https://github.com/naipefoundry/gabarito), Alfa Slab One, Archivo, Barlow, Kalam, Saira Condensed and Saira Extra Condensed
+
+Matchday's clubs, players and sponsors are fictional, including the players of the national teams. It is not connected with FIFA or any football association.
+- Football crowds, all marked public domain or CC0: [Benfica v Vitória de Setúbal, Estádio da Luz](https://archive.org/details/aporee_22905_26605) by Carlos Felgueiras, [Napoli scoring at home](https://archive.org/details/aporee_67254_77805) by timmermans.noa, [Galatasaray v Gençlerbirliği, Türk Telekom Arena](https://archive.org/details/aporee_22882_26577) by emreyucelen, [TSV 1860 München v SC Verl](https://archive.org/details/aporee_60842_69928) by Gerhard Wicho, [France v USA, 2018](https://commons.wikimedia.org/wiki/File:Match_amical_France-USA_-_58241_spectateurs_-_Action_rat%C3%A9e_sur_faute_21h38.ogg) by Romainbehar
+- Ball strikes: cut from ["Match de football", Aix-les-Bains](https://archive.org/details/aporee_59099_67822) by georgescastagne ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cleaned up and shortened)
+- Referee's whistle: a Fox 40 from [The Designer's Choice UCS Collection, Whistles](https://archive.org/details/Designers-Choice-Collection-Whistles) by Nicholas A. Judy (CC0)

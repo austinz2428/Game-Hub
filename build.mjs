@@ -1,4 +1,4 @@
-// Builds the hub and its three games into dist/. With --dev the games keep their testing hooks and it goes to .test-site/.
+// Builds the hub and its four games into dist/. With --dev the games keep their testing hooks and it goes to .test-site/.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -25,6 +25,7 @@ await Promise.all([
   bundle('', '/', { entryPoints: { main: 'site/main.js', settings: 'site/settings.js' }, entryNames: '[name]', chunkNames: 'assets/[name]-[hash]', splitting: true, publicPath: '/' }),
   bundle('games/pool/main.js', '/play/pool'),
   bundle('games/waves/js/main.js', '/play/waves'),
+  bundle('games/football/js/main.js', '/play/football'),
   bundle('games/chess/src/main.js', '/play/chess'),
   bundle('games/chess/src/worker.js', '/play/chess', { entryNames: 'worker', format: 'iife' }),
 ]);
@@ -39,4 +40,5 @@ if (address) {
 }
 copy('games/pool', '/play/pool', ['index.html', 'style.css', 'fonts', 'vendor', 'assets', 'LICENSE']);
 copy('games/waves', '/play/waves', ['index.html', 'styles.css', 'favicon.svg', 'fonts', 'assets']);
+copy('games/football', '/play/football', ['index.html', 'styles.css', 'favicon.svg', 'fonts', 'assets']);
 copy('games/chess', '/play/chess', ['index.html']);

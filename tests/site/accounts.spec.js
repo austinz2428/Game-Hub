@@ -287,8 +287,8 @@ test('players hear about lost first places and yesterday’s results, until they
   await expect(toast(mae)).toHaveText('You’ll get your results in the morning');
   const rival = newEmail('rival');
   sql('INSERT INTO users (id, tag, name, created) VALUES (?1, ?1, \'Rival\', 1)', rival);
-  sql('DELETE FROM scores WHERE board IN (?, ?, ?)', dailyId('waves'), dailyId('waves', day), dailyId('pool', day));
-  sql('INSERT INTO scores VALUES (?1, ?2, -1, 1), (?3, ?2, -700, 1), (?3, ?4, -800, 1), (?5, ?2, 14, 1)', dailyId('waves'), me, dailyId('waves', day), rival, dailyId('pool', day));
+  sql('DELETE FROM scores WHERE board IN (?, ?, ?, ?)', dailyId('waves'), dailyId('waves', day), dailyId('pool', day), dailyId('football', day));
+  sql('INSERT INTO scores VALUES (?1, ?2, -1, 1), (?3, ?2, -700, 1), (?3, ?4, -800, 1), (?5, ?2, 14, 1), (?6, ?2, -304, 1)', dailyId('waves'), me, dailyId('waves', day), rival, dailyId('pool', day), dailyId('football', day));
 
   await page.goto('/');
   await openJoin(page);
@@ -305,7 +305,7 @@ test('players hear about lost first places and yesterday’s results, until they
   expect(cron.status()).toBe(200);
   await expect.poll(async () => (await mailTo(page, email))[0]?.subject).toBe('You won yesterday’s challenge');
   const news = (await mailTo(page, email))[0].body;
-  expect(news).toContain('Pool Hall: 1st of 1, with 14 shots.'); expect(news).toContain('Overhead: 2nd of 2, with 7.00.');
+  expect(news).toContain('Pool Hall: 1st of 1, with 14 shots.'); expect(news).toContain('Overhead: 2nd of 2, with 7.00.'); expect(news).toContain('Matchday: 1st of 1, with 4–1.');
   await page.request.get('/cdn-cgi/handler/scheduled?cron=5+0+*+*+*'); // a second run says nothing new
   await page.waitForTimeout(800);
   expect((await mailTo(page, email)).filter((m) => /yesterday/.test(m.subject))).toHaveLength(1);

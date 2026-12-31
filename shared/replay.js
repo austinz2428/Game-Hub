@@ -6,8 +6,10 @@ import { Position, think, uci } from '../games/chess/src/engine.js';
 import { Wave } from '../games/waves/js/wave.js';
 import { Surf } from '../games/waves/js/sim.js';
 import { SPOTS } from '../games/waves/js/spots.js';
-import { LEVELS } from './boards.js';
-import { steps } from './log.js';
+import { DT, Match } from '../games/football/js/sim.js';
+import { TEAMS, shapeOf } from '../games/football/js/teams.js';
+import { LEVELS, resultScore } from './boards.js';
+import { plays, steps } from './log.js';
 import { luck, seeded } from './random.js';
 
 const { Physics, Rules } = globalThis;
@@ -126,7 +128,51 @@ function waves(setup, log) {
   return { score: rideScore(surf), time };
 }
 
-const PLAY = { pool, chess, waves };
+/* ---------- Football: { home, away, side, shape, changes: [{ at, shape }], play: packed steps } ---------- */
+
+// A shape is where each of the eleven stands, as the formation board saves it. at counts steps and restarts.
+const placed = (team, shape) => {
+  need(Array.isArray(shape) && shape.length === 11, 'formation');
+  const { f, slots } = shapeOf(team, { f: 'custom', custom: shape });
+  need(f === 'custom', 'formation');
+  return slots;
+};
+
+/** A match as the hub counts it. log can be a MatchLog, which writes down what the player does. */
+export function newMatch(setup, { home, away, side, shape }, log) {
+  const teams = [setup.home ?? home, setup.away ?? away].map((id) => Object.hasOwn(TEAMS, id) && TEAMS[id]), human = setup.side ?? side;
+  need(teams[0] && teams[1] && teams[0] !== teams[1], 'teams');
+  need(human === 0 || human === 1, 'side');
+  return new Match({ home: teams[0], away: teams[1], human, difficulty: setup.difficulty, halfSeconds: setup.half, seed: setup.seed, shapes: teams.map((t, i) => (i === human ? placed(t, shape) : null)), log });
+}
+export const matchScore = (m) => {
+  const { human } = m.o;
+  return resultScore(m.teams[human].score, m.teams[1 - human].score);
+};
+
+function football(setup, log) {
+  const { play, changes } = log;
+  need(typeof play === 'string' && play.length < 800000, 'length');
+  need(Array.isArray(changes) && changes.length <= 500, 'formation');
+  const m = newMatch(setup, log), { human } = m.o;
+  let next = 0, n = 0;
+  const change = () => { for (; changes[next]?.at === m.n; next++) m.setShape(human, placed(m.teams[human].d, changes[next].shape)); };
+  const goOn = () => { while (m.mark) { m.carryOn(); change(); } }; // straight to the restart
+  change();
+  for (const input of plays(play)) {
+    goOn();
+    need(m.state !== 'fulltime', 'play after the end');
+    need(++n <= 100000, 'length');
+    need(input.x ** 2 + input.z ** 2 <= 1.0002, 'stick');
+    m.step(input);
+    m.ev.length = 0;
+    change();
+  }
+  need(m.state === 'fulltime' && next === changes.length, 'unfinished');
+  return { score: matchScore(m), time: n * DT };
+}
+
+const PLAY = { pool, chess, waves, football };
 
 /** { score, time }: what the run scored and the least time, in seconds, it can have taken. Throws Impossible. */
 export function replay(game, setup, log) {

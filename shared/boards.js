@@ -4,6 +4,7 @@ import { seedOf, seeded } from './random.js';
 
 const shots = { low: true, unit: ['shot', 'shots'] };
 const moves = { low: true, unit: ['move', 'moves'] };
+const result = { result: true };
 
 export const GAMES = {
   pool: {
@@ -33,6 +34,15 @@ export const GAMES = {
       { id: 'waves.outer', name: 'Outer Ledge', asks: 'Ride the highest-scoring wave', hundredths: true },
     ],
     how: 'Every wave of a heat counts.',
+  },
+  football: {
+    name: 'Matchday', path: '/play/football/',
+    boards: [
+      { id: 'football.amateur', name: 'Amateur', asks: 'Win by the most goals against amateur opponents', ...result },
+      { id: 'football.pro', name: 'Pro', asks: 'Win by the most goals against pro opponents', ...result },
+      { id: 'football.legend', name: 'Legend', asks: 'Win by the most goals against legend opponents', ...result },
+    ],
+    how: 'Any two teams, with four minutes each half. Cup matches don’t count.',
   },
 };
 
@@ -64,6 +74,14 @@ export const SPOTS = {
   reef: { name: 'Glass Reef', H: 4.6 },
   outer: { name: 'The Outer Ledge', H: 10 },
 };
+/** The teams a football challenge can be between, as they are called in a sentence. */
+export const SIDES = {
+  esp: 'Spain', arg: 'Argentina', fra: 'France', eng: 'England', por: 'Portugal', bra: 'Brazil', mor: 'Morocco',
+  bel: 'Belgium', ned: 'the Netherlands', col: 'Colombia', ger: 'Germany', sui: 'Switzerland', mex: 'Mexico',
+  ita: 'Italy', cro: 'Croatia', usa: 'the USA', jpn: 'Japan', sen: 'Senegal', nor: 'Norway', uru: 'Uruguay',
+  den: 'Denmark', aut: 'Austria', irn: 'Iran', ecu: 'Ecuador', can: 'Canada',
+};
+const HALF = { board: 240, daily: 120 }; // seconds
 const RACKS = { nine: '9 ball', eight: '8 ball', ten: '10 ball' };
 
 const DAY = 86400000;
@@ -77,10 +95,14 @@ const wave = (spot, random) => ({ spot, seed: random() * 60 + 1, H: SPOTS[spot].
 /** Everything about a run that isn't up to the player. The same board and seed always give the same run. */
 export function setupFor(id, seed) {
   const [kind, a, b] = id.split('.');
-  if (kind !== 'daily') return kind === 'waves' ? wave(a, seeded(seed)) : kind === 'chess' ? { level: a, seed } : { game: a, seed };
+  if (kind !== 'daily') return kind === 'waves' ? wave(a, seeded(seed)) : kind === 'chess' ? { level: a, seed } : kind === 'football' ? { difficulty: a, half: HALF.board, seed } : { game: a, seed };
   const day = Math.floor(Date.parse(`${a}T00:00:00Z`) / DAY), own = seedOf(id), random = seeded(own);
   if (b === 'pool') return { game: Object.keys(RACKS)[day % 3], seed: own };
   if (b === 'waves') return wave(Object.keys(SPOTS)[(day + 1) % 3], random);
+  if (b === 'football') {
+    const ids = Object.keys(SIDES), [home] = ids.splice(Math.floor(random() * ids.length), 1), away = ids[Math.floor(random() * ids.length)];
+    return { difficulty: ['pro', 'legend', 'amateur'][day % 3], half: HALF.daily, seed: own, home, away, side: random() < 0.5 ? 0 : 1 };
+  }
   const [name, line] = OPENINGS[Math.floor(random() * OPENINGS.length)];
   return { level: day % 2 ? 'medium' : 'easy', seed: own, side: random() < 0.5 ? 0 : 1, name, opening: line.split(' ') };
 }
@@ -90,20 +112,29 @@ export function dailyText(game, date) {
   const s = setupFor(dailyId(game, date));
   if (game === 'pool') return `One rack of ${RACKS[s.game]}, set the same for everyone. Fewest shots wins.`;
   if (game === 'waves') return `One ${s.H.toFixed(1)} m wave at ${s.spot === 'outer' ? 'the Outer Ledge' : SPOTS[s.spot].name}. Highest score wins.`;
+  if (game === 'football') return `Beat ${SIDES[s.side ? s.home : s.away]} as ${SIDES[s.side ? s.away : s.home]} on ${s.difficulty === 'pro' ? 'Pro' : s.difficulty === 'legend' ? 'Legend' : 'Amateur'}, two minutes each half. Biggest win is first.`;
   return `Beat the ${s.level} computer from ${s.name}, playing ${s.side ? 'Black' : 'White'}. Fewest moves wins.`;
 }
 
+const DAILY = { pool: shots, chess: moves, waves: { hundredths: true }, football: result };
 const byId = new Map(Object.entries(GAMES).flatMap(([game, g]) => g.boards.map((b) => [b.id, { ...b, game }])));
 
 /** A board from its name, or null if there is no such board. */
 export function boardOf(id) {
   if (byId.has(id)) return byId.get(id);
-  const [, date, game] = /^daily\.(\d{4}-\d\d-\d\d)\.(pool|chess|waves)$/.exec(id) || [];
-  if (!date || Number.isNaN(Date.parse(date)) || today(Date.parse(date)) !== date) return null;
-  return { id, game, date, name: 'Today', ...(game === 'waves' ? { hundredths: true } : game === 'chess' ? moves : shots) };
+  const [, date, game] = /^daily\.(\d{4}-\d\d-\d\d)\.(\w+)$/.exec(id) || [];
+  if (!date || !Object.hasOwn(GAMES, game) || Number.isNaN(Date.parse(date)) || today(Date.parse(date)) !== date) return null;
+  return { id, game, date, name: 'Today', ...DAILY[game] };
 }
 
+/** A football result as one number, so that boards can be sorted by it: a bigger win is higher, then more goals. */
+export const resultScore = (scored, conceded) => (scored - conceded) * 100 + scored;
+
 export function format(board, score) {
+  if (board.result) {
+    const scored = ((score % 100) + 100) % 100;
+    return `${scored}–${scored - (score - scored) / 100}`;
+  }
   if (board.hundredths) return (score / 100).toFixed(2);
   return `${score} ${board.unit[score === 1 ? 0 : 1]}`;
 }
