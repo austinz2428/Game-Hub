@@ -4,13 +4,14 @@ import { startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/brow
 import { COLOURS, drawBadge, partsOf } from '../shared/badge.js';
 import { GAMES, boardOf, dailyId, format, ordinal } from '../shared/boards.js';
 import { apiSure, onUser, openAccount, passkeyTrouble, setUser, currentUser } from './account.js';
-import { api } from './api.js';
+import { api, can } from './api.js';
 import { dropLocal } from './hub.js';
 import { badgeMaker, digits, el, escape, field, secret, toggle } from './parts.js';
 
 const main = document.querySelector('main'), root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const PANES = { profile: 'Profile', email: 'Email', security: 'Signing in', scores: 'Scores and data' };
+const shown = () => Object.entries(PANES).filter(([id]) => id !== 'email' || can.mail);
 let all; // everything the server knows about the player
 let pane = '';
 
@@ -121,14 +122,14 @@ function email(sheet) {
 /* ---------- Signing in ---------- */
 
 function security(sheet) {
-  const { user, passkeys, sessions } = all;
+  const { user, passkeys, sessions } = all, mailed = can.mail && user.email; // whether an emailed code can open the account
 
   const pass = part('Password');
   const plain = () => pass.replaceChildren(el('<h3>Password</h3>'), user.hasPassword
-    ? line('You have a password', '', btn('Change', edit), user.email && btn('Remove', () => work(pass, async () => { if (await apiSure('DELETE', 'password', {}, 'This removes a way into your account.')) { await redraw(); toast('Password removed'); } })))
-    : line('No password', user.email ? 'You sign in with a passkey or a code from your email.' : 'You sign in with a passkey.', btn('Set a password', edit)));
+    ? line('You have a password', '', btn('Change', edit), (mailed || passkeys.length > 0) && btn('Remove', () => work(pass, async () => { if (await apiSure('DELETE', 'password', {}, 'This removes a way into your account.')) { await redraw(); toast('Password removed'); } })))
+    : line('No password', mailed ? 'You sign in with a passkey or a code from your email.' : 'You sign in with a passkey.', btn('Set a password', edit)));
   function edit() {
-    const f = secret('New password', () => [user.email, user.name]), go = el('<button class="btn solid">Save password</button>'), form = el('<form novalidate></form>'), acts = el('<div class="acts"></div>');
+    const f = secret('New password', () => [user.email, user.login, user.name]), go = el('<button class="btn solid">Save password</button>'), form = el('<form novalidate></form>'), acts = el('<div class="acts"></div>');
     acts.append(go, btn('Cancel', plain)); form.append(f, acts);
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -155,9 +156,9 @@ function security(sheet) {
     add.style.justifySelf = 'start'; keys.append(add);
   }
 
-  const two = toggle('Two-step sign-in', user.hasPassword && user.email ? 'Your password alone isn’t enough: a code from your email is needed too. Passkeys work as before.' : 'Set a password first. Then signing in can ask for a code from your email as well.', user.twoStep,
+  const two = toggle('Two-step sign-in', user.hasPassword && mailed ? 'Your password alone isn’t enough: a code from your email is needed too. Passkeys work as before.' : 'Set a password first. Then signing in can ask for a code from your email as well.', user.twoStep,
     (on, input) => work(two, async () => { const r = await apiSure('PUT', 'two-step', { on }, 'This changes how safe your account is.'); if (!r) { input.checked = !on; return; } all.user = r.user; setUser(r.user); toast(on ? 'Two-step sign-in is on' : 'Two-step sign-in is off'); }, (t) => { input.checked = !on; toast(t); }));
-  two.input.disabled = !(user.hasPassword && user.email);
+  two.input.disabled = !(user.hasPassword && mailed);
 
   const spare = part('Backup code', hint(user.hasCode ? 'You have one. A new code stops the old one from working.' : 'Gets you in when nothing else does. Print it, or keep it with your other important papers.'));
   const make = btn(user.hasCode ? 'Make a new code' : 'Make a backup code', () => work(make, async () => {
@@ -179,7 +180,7 @@ function security(sheet) {
   where.append(ul);
   if (sessions.length > 1) { const others = btn('Sign out everywhere else', () => work(others, async () => { await api('DELETE', 'session/others'); await redraw(); toast('Only this browser is signed in now'); })); others.style.justifySelf = 'start'; where.append(others); }
 
-  sheet.append(pass, keys, part('', two), spare, where);
+  sheet.append(...[user.login && part('Username', line(escape(user.login), 'Only you see this. You sign in with it and your password.')), pass, keys, can.mail && part('', two), spare, where].filter(Boolean));
 }
 
 /* ---------- Scores and data ---------- */
@@ -227,13 +228,13 @@ function draw(focus) {
   if (focus) { h.focus({ preventScroll: true }); if (!calm.matches) sheet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); }
 }
 function go() {
-  const name = location.hash.slice(1), next = PANES[name] ? name : 'profile';
+  const name = location.hash.slice(1), next = shown().some(([id]) => id === name) ? name : 'profile';
   if (!all || next === pane) return;
   const first = !pane; pane = next; draw(!first);
 }
 function frame() {
   document.getElementById('leave').hidden = false;
-  main.replaceChildren(el(`<div class="side"><div class="id"><i></i><div><h1></h1><p>Playing since ${day(all.user.created)}</p></div></div><nav class="menu" aria-label="Settings">${Object.entries(PANES).map(([id, name]) => `<a href="#${id}">${name}</a>`).join('')}</nav></div>`), el('<section class="sheet"></section>'));
+  main.replaceChildren(el(`<div class="side"><div class="id"><i></i><div><h1></h1><p>Playing since ${day(all.user.created)}</p></div></div><nav class="menu" aria-label="Settings">${shown().map(([id, name]) => `<a href="#${id}">${name}</a>`).join('')}</nav></div>`), el('<section class="sheet"></section>'));
   pane = ''; go();
 }
 function gate(problem) {

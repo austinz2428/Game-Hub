@@ -1,18 +1,16 @@
+# The Worker behind the site: accounts, scores and live boards. It has no address of its own. The site in online/ passes
+# /api on to it. On your own computer serve.mjs runs it together with the files in dist.
 name = "game-hub"
 main = "server/index.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"] # scrypt, for passwords
-
-# The site and the games are plain files. Only /api runs code.
-[assets]
-directory = "./dist"
-run_worker_first = ["/api/*"]
-not_found_handling = "404-page"
+workers_dev = false
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "game-hub"
-database_id = "00000000-0000-0000-0000-000000000000" # filled in when the real database is made
+database_id = "2808e249-6c17-4dac-9eca-15e5b0b2935b"
 migrations_dir = "server/migrations"
 
 [[durable_objects.bindings]]
@@ -23,6 +21,10 @@ class_name = "Board"
 name = "KEEPER"
 class_name = "Keeper"
 
+[[durable_objects.bindings]]
+name = "REFEREES"
+class_name = "Referee"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Board"]
@@ -31,13 +33,18 @@ new_sqlite_classes = ["Board"]
 tag = "v2"
 new_sqlite_classes = ["Keeper"]
 
-# Emails. MAIL_FROM has to be an address at a domain that is set up for Email Sending in the same Cloudflare account.
-# On your own computer serve.mjs sets MAILBOX, and emails go to the test inbox at /api/mail instead.
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Referee"]
+
+# Emails need a domain of your own, set up for Email Sending in the same Cloudflare account. MAIL_FROM is an address there.
+# While it is empty, accounts have a username instead of an email address, and no emails are sent.
+# On your own computer serve.mjs sets MAILBOX, and emails go to the test inbox at /api/mail.
 [[send_email]]
 name = "EMAIL"
 
 [vars]
-SITE = "" # the address people open, such as "https://games.example.com"
+SITE = "https://playgamehub.pages.dev" # the address people open
 MAIL_FROM = "" # such as "hub@example.com"
 
 [triggers]

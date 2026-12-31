@@ -1,6 +1,6 @@
 import { GAMES, boardOf, dailyId, format, ordinal, today } from '../shared/boards.js';
 import { DAY } from './common.js';
-import { send } from './mail.js';
+import { canMail, send } from './mail.js';
 import { stopKey } from './pages.js';
 import { leaderOf } from './standings.js';
 
@@ -16,7 +16,7 @@ async function note(env, user, kind, message) {
 
 /** Tells whoever was first that somebody took their place. */
 export async function beaten(env, id, was) {
-  if (!was?.email || !was.mail_beaten) return;
+  if (!was?.email || !was.mail_beaten || !canMail(env)) return;
   const now = await leaderOf(env.DB, id), board = boardOf(id);
   if (!now || now.id === was.id || !await first(env.DB, was.id, `beaten ${id}`, today())) return;
   const score = (place) => format(board, board.low ? place : -place);
@@ -29,6 +29,7 @@ export async function beaten(env, id, was) {
 
 /** Just after midnight: how yesterday's challenges ended, for everybody who played and asked to know. */
 export async function results(env, now = Date.now()) {
+  if (!canMail(env)) return;
   const day = today(now - DAY), boards = Object.keys(GAMES).map((g) => dailyId(g, day));
   const { results: rows } = await env.DB.prepare(`SELECT u.id, u.email, s.board, s.place,
       (SELECT COUNT(*) FROM scores o JOIN users p ON p.id = o.user_id WHERE o.board = s.board AND p.hidden = 0 AND o.user_id <> s.user_id AND (o.place < s.place OR (o.place = s.place AND o.set_at < s.set_at))) + 1 AS rank,

@@ -1,0 +1,9 @@
+# The site people open: https://playgamehub.pages.dev. Cloudflare Pages serves the files in dist, and passes /api on to
+# the Worker in ../wrangler.toml, because Pages can't hold Durable Objects by itself.
+name = "playgamehub"
+pages_build_output_dir = "../dist"
+compatibility_date = "2026-12-01"
+
+[[services]]
+binding = "HUB"
+service = "game-hub"

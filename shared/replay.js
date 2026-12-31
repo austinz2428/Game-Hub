@@ -60,9 +60,10 @@ function pool(setup, log) {
 
 /* ---------- Chess: { side, moves: ['e2e4', ...] } ---------- */
 
+export const NOT_THEIRS = 'a move the computer would not make';
 const CHECKS = 7; // how many of the hard computer's moves to work out again: each takes about a second
 
-function chess(setup, log) {
+function chess(setup, log, later) {
   const side = setup.side ?? log.side, opening = setup.opening || [], { moves } = log;
   need(side === 0 || side === 1, 'side');
   need(Array.isArray(moves) && moves.length > opening.length && moves.length <= 600, 'number of moves');
@@ -96,13 +97,22 @@ function chess(setup, log) {
     }
     suspects = theirs.sort((a, b) => b.doubt - a.doubt).slice(0, CHECKS);
   }
-  const wanted = new Map(suspects.map((t) => [t.ply, t.m]));
-  const q = new Position();
+  const plies = suspects.map((t) => t.ply), done = { score: mine, time: (moves.length - opening.length) * 0.3 };
+  if (later && setup.level === 'hard') return { ...done, doubts: plies.map((ply) => moves.slice(0, ply + 1)) };
+  const wanted = new Set(plies), q = new Position();
   for (const [ply, name] of moves.entries()) {
-    if (wanted.has(ply)) need(think(q, level, luck(setup.seed, ply)).move === wanted.get(ply), 'a move the computer would not make');
-    q.make(q.legal().find((x) => uci(x) === name));
+    const m = q.legal().find((x) => uci(x) === name);
+    if (wanted.has(ply)) need(think(q, level, luck(setup.seed, ply)).move === m, NOT_THEIRS);
+    q.make(m);
   }
-  return { score: mine, time: (moves.length - opening.length) * 0.3 };
+  return done;
+}
+
+/** Whether the computer would have made the last of these moves. For the doubts that chess() leaves for later. */
+export function wouldPlay(setup, moves) {
+  const p = new Position(), last = moves.length - 1;
+  for (const name of moves.slice(0, last)) p.make(p.legal().find((x) => uci(x) === name));
+  return uci(think(p, LEVELS[setup.level], luck(setup.seed, last)).move) === moves[last];
 }
 
 /* ---------- Waves: { ride: packed steps } ---------- */
@@ -174,11 +184,14 @@ function football(setup, log) {
 
 const PLAY = { pool, chess, waves, football };
 
-/** { score, time }: what the run scored and the least time, in seconds, it can have taken. Throws Impossible. */
-export function replay(game, setup, log) {
+/**
+ * { score, time }: what the run scored and the least time, in seconds, it can have taken. Throws Impossible.
+ * With later, a win over the hard chess computer also has doubts: games so far, each of which wouldPlay() has to accept.
+ */
+export function replay(game, setup, log, later = false) {
   need(log && typeof log === 'object', 'log');
   try {
-    return PLAY[game](setup, log);
+    return PLAY[game](setup, log, later);
   } catch (e) {
     throw e instanceof Impossible ? e : new Impossible(e.message);
   }

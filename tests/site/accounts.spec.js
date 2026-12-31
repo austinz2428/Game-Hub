@@ -86,7 +86,7 @@ test('an account is made step by step, and looked after on its own page', async 
   await expect(page.getByRole('button', { name: 'Keep my account' })).toBeFocused();
   await page.getByRole('button', { name: 'Delete everything' }).click();
   await expect(page.locator('#account')).toContainText('Create account');
-  expect((await hub.send('GET', 'me')).body).toEqual({ user: null });
+  expect((await hub.send('GET', 'me')).body).toEqual({ user: null, mail: true });
   expect(sql('SELECT COUNT(*) FROM users WHERE email = ?', email)).toEqual([[0]]);
 });
 

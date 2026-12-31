@@ -2,6 +2,7 @@ node_modules
 dist
 .test-site
 .wrangler
+wrangler.local-*.toml
 test-results
 playwright-report
 __pycache__

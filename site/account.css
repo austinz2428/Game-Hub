@@ -25,6 +25,7 @@ p { margin: 0; } hr { width: 100%; height: 1px; margin: .2rem 0 -.2rem; border: 
 form { display: grid; gap: 1.1rem; margin: 0; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; } .row .btn { flex: 1 1 auto; } form .row .btn { flex: 0 1 auto; }
 .local { padding: .8rem .95rem; border-radius: var(--c-r); background: color-mix(in srgb, var(--c-ink) 9%, var(--c-bg)); line-height: 1.4; text-wrap: pretty; } .local a { color: inherit; font-weight: 650; text-underline-offset: .2em; white-space: nowrap; }
+.spare { display: grid; gap: .9rem; min-height: 11rem; align-content: start; } .secretcode { font: 800 2.1rem/1.15 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif; letter-spacing: .035em; user-select: all; overflow-wrap: anywhere; } .spare .btn { flex: 0 1 auto; }
 .ghost { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 .ways { display: grid; gap: .55rem; }

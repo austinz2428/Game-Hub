@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { boardOf, dayEnds, setupFor } from '../shared/boards.js';
 import { newSeed } from '../shared/random.js';
-import { Impossible, replay } from '../shared/replay.js';
+import { Impossible, NOT_THEIRS, replay } from '../shared/replay.js';
 import { HOUR, Refusal, random } from './common.js';
 import { beaten } from './notices.js';
 import { leaderOf, record, standingOf, standings } from './standings.js';
@@ -52,6 +52,24 @@ export class Board extends DurableObject {
     return run;
   }
 
+  async #use(run) {
+    this.sql.exec('INSERT OR IGNORE INTO used (id, until) VALUES (?, ?)', run.id, run.issued + TICKET);
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + TICKET + HOUR);
+  }
+
+  /** Asks a referee about each doubtful move. The run counts as used meanwhile, so it can't be sent in many times at once. */
+  async #settle(run, setup, doubts) {
+    await this.#use(run);
+    let fair;
+    try {
+      fair = await Promise.all(doubts.map((moves) => this.env.REFEREES.get(this.env.REFEREES.newUniqueId()).agrees(setup, moves)));
+    } catch (e) {
+      this.sql.exec('DELETE FROM used WHERE id = ?', run.id); // not the player's fault: they can send it again
+      throw e;
+    }
+    if (!fair.every(Boolean)) throw new Impossible(NOT_THEIRS);
+  }
+
   /** Checks a finished run and puts it on the board. raw is what the browser sent: { ticket, log }. */
   async finish(id, userId, raw) {
     try {
@@ -59,18 +77,19 @@ export class Board extends DurableObject {
       let sent;
       try { sent = JSON.parse(raw); } catch { throw new Refusal(400, 'The run couldn’t be read.'); }
       const run = await this.#open(sent.ticket ?? {}, id, now), board = boardOf(id);
+      const setup = setupFor(id, run.seed);
       let result;
       try {
-        result = replay(board.game, setupFor(id, run.seed), sent.log);
+        result = replay(board.game, setup, sent.log, true);
         if (result.time > (now - run.issued) / 1000 + 3) throw new Impossible('faster than it can be played');
+        if (result.doubts) await this.#settle(run, setup, result.doubts);
       } catch (e) {
         if (!(e instanceof Impossible)) throw e;
         console.warn('Refused a run', { board: id, why: e.message });
         throw new Refusal(422, 'This run didn’t check out, so it isn’t on the board.');
       }
       const was = await leaderOf(this.env.DB, id), improved = await record(this.env.DB, id, userId, result.score, now);
-      this.sql.exec('INSERT OR IGNORE INTO used (id, until) VALUES (?, ?)', run.id, run.issued + TICKET);
-      if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(now + TICKET + HOUR);
+      await this.#use(run);
       if (improved) {
         await this.changed(id);
         if (was && was.id !== userId) this.ctx.waitUntil(beaten(this.env, id, was).catch((e) => console.error('A notice was not sent', e.message)));

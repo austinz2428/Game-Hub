@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setupFor } from '../../shared/boards.js';
-import { replay } from '../../shared/replay.js';
+import { replay, wouldPlay } from '../../shared/replay.js';
 import { playChess } from './play.js';
 
 const refuses = (setup, log, why) => assert.throws(() => replay('chess', setup, log), { message: why });
@@ -23,6 +23,9 @@ test('a real win over the hard computer is accepted, and one with a planted blun
   const run = playChess(setup, 0, { nodes: 150000 });
   assert(run.won);
   assert.equal(replay('chess', setup, run.log).score, run.score);
+  const { score, doubts } = replay('chess', setup, run.log, true); // the server settles the doubts one at a time
+  assert.equal(score, run.score);
+  assert(doubts.length > 1 && doubts.every((moves) => wouldPlay(setup, moves)));
   refuses(setup, { side: 0, moves: [...setup.opening, 'd4c3', 'a7a6', 'c1f4', 'a6a5', 'f4c7', 'a5a4', 'g5f7'] }, 'not a win');
 });
 
@@ -35,6 +38,8 @@ test('made-up games are refused', () => {
   refuses(setup, { side: 0, moves: ['e2e5'] }, 'an illegal move');
   refuses(setup, { side: 0, moves: [...scholars, 'e8e7'] }, 'moves after the end');
   refuses(setup, { side: 2, moves: scholars }, 'side');
-  refuses(setupFor('chess.hard', 5), { side: 0, moves: scholars }, 'a move the computer would not make');
+  const hard = setupFor('chess.hard', 5);
+  refuses(hard, { side: 0, moves: scholars }, 'a move the computer would not make');
+  assert(!replay('chess', hard, { side: 0, moves: scholars }, true).doubts.every((moves) => wouldPlay(hard, moves)));
   refuses(setupFor('daily.2026-12-31.chess'), { side: 0, moves: scholars }, 'opening');
 });

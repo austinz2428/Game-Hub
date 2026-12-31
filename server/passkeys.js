@@ -9,11 +9,11 @@ const RP = 'Game Hub';
 const encode = (bytes) => btoa(String.fromCharCode(...bytes));
 const decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function remember(db, id, kind, { userId = null, name = null, badge = null, flow = null } = {}) {
+async function remember(db, id, kind, { userId = null, name = null, badge = null, flow = null, login = null } = {}) {
   const now = Date.now();
   await db.batch([
     db.prepare('DELETE FROM challenges WHERE expires < ?').bind(now),
-    db.prepare('INSERT INTO challenges (id, kind, user_id, name, badge, flow, expires) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, kind, userId, name, badge, flow, now + WAIT),
+    db.prepare('INSERT INTO challenges (id, kind, user_id, name, badge, flow, login, expires) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, kind, userId, name, badge, flow, login, now + WAIT),
   ]);
 }
 
@@ -31,17 +31,17 @@ async function recall(db, reply, kind) {
   return row;
 }
 
-/** Asks the browser for a new passkey: for the account that is open, or for a new one ({ name, badge, flow, email }). */
+/** Asks the browser for a new passkey: for the account that is open, or for a new one ({ name, badge } with { flow, email } or { login }). */
 export async function askNew(db, url, user, fresh) {
-  const id = user?.id || random(16);
+  const id = user?.id || random(16), whose = user || fresh;
   const { results: known } = user ? await db.prepare('SELECT id, transports FROM passkeys WHERE user_id = ?').bind(id).all() : { results: [] };
   if (known.length >= 20) throw new Refusal(409, 'This account already has 20 passkeys.');
   const options = await generateRegistrationOptions({
     rpName: RP,
     rpID: url.hostname,
     userID: new TextEncoder().encode(id),
-    userName: (user || fresh).email || user.name,
-    userDisplayName: (user || fresh).name,
+    userName: whose.email || whose.login || whose.name,
+    userDisplayName: whose.name,
     attestationType: 'none',
     excludeCredentials: known.map((k) => ({ id: k.id, transports: JSON.parse(k.transports) })),
     authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },

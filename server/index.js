@@ -1,6 +1,7 @@
 import { GAMES, boardOf, dailyId } from '../shared/boards.js';
 import { door, security, wantBadge, wantName } from './accounts.js';
 import { Refusal } from './common.js';
+import { canMail } from './mail.js';
 import { results, tidy } from './notices.js';
 import { inbox, stopPage } from './pages.js';
 import { noCookie, publicUser, renew, wantFresh, whoIs } from './sessions.js';
@@ -8,6 +9,7 @@ import { allOf, standingOf, standings } from './standings.js';
 
 export { Board } from './board.js';
 export { Keeper } from './keeper.js';
+export { Referee } from './referee.js';
 
 // Everything under /api. All other addresses are plain files.
 
@@ -94,9 +96,9 @@ async function route(request, env, ctx) {
   const user = await whoIs(at);
 
   if (does === 'GET me') { // with ?save=pool, what that game has saved comes along
-    if (!user) return reply({ user: null });
+    if (!user) return reply({ user: null, mail: canMail(env) });
     const game = url.searchParams.get('save');
-    return reply({ cookie: await renew(at, user), user: publicUser(user), save: game ? await saveOf(db, user.id, wantGame(game)) : undefined });
+    return reply({ cookie: await renew(at, user), user: publicUser(user), mail: canMail(env), save: game ? await saveOf(db, user.id, wantGame(game)) : undefined });
   }
   if (does === 'GET board') {
     wantBoard(item);
@@ -122,7 +124,7 @@ async function route(request, env, ctx) {
   const secured = await security(at, does, item, body, user);
   if (secured) return reply(secured);
 
-  if (does === 'GET account') return reply({ ...await details(db, user), cookie: await renew(at, user) });
+  if (does === 'GET account') return reply({ ...await details(db, user), mail: canMail(env), cookie: await renew(at, user) });
   if (does === 'PUT save') {
     const data = JSON.stringify(body.data ?? null);
     if (data.length > LARGEST_SAVE) throw new Refusal(413, 'That is too much to save.');

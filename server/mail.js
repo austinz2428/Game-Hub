@@ -23,6 +23,9 @@ ${button ? `<p style="margin:20px 0 22px"><a href="${escape(button.url)}" style=
 </table></td></tr></table></body></html>`;
 }
 
+/** Whether the hub can send email at all. Without it accounts have a username instead of an address. */
+export const canMail = (env) => Boolean(env.MAILBOX || (env.EMAIL && env.MAIL_FROM));
+
 /** Sends an email. On somebody's own computer (MAILBOX is set) it goes into the test inbox at /api/mail instead. */
 export async function send(env, to, message) {
   const { subject, title, code, lines = [], button, foot = [], stop } = message;
@@ -35,7 +38,7 @@ export async function send(env, to, message) {
     ]);
     return;
   }
-  if (!env.EMAIL || !env.MAIL_FROM) {
+  if (!canMail(env)) {
     console.error('Email is not set up: MAIL_FROM and the EMAIL binding are needed. See the README.');
     throw new Refusal(503, 'The hub can’t send email right now. Try again later.');
   }
@@ -52,7 +55,7 @@ export async function send(env, to, message) {
 }
 
 /** Something happened to the account. Always sent, but never holds anything up. */
-export const tell = (env, to, subject, lines) => (to ? send(env, to, {
+export const tell = (env, to, subject, lines) => (to && canMail(env) ? send(env, to, {
   subject, title: subject, lines: [...lines, 'If this wasn’t you, sign in, change your password and sign out your other devices.'],
   button: { text: 'Check your account', url: `${env.SITE}/account/#security` }, colour: '#ff8163', foot: [{ text: 'You get this because it’s about the safety of your account.' }],
 }).catch((e) => console.error('A notice was not sent', e.message)) : Promise.resolve());

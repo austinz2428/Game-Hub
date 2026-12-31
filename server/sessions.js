@@ -64,6 +64,6 @@ export const markFresh = (db, user) => db.prepare('UPDATE sessions SET proved = 
 
 /** What the player's own pages get to know about them. */
 export const publicUser = (u) => ({
-  name: u.name, tag: u.tag, badge: u.badge || badgeFor(u.tag, u.name), email: u.email, created: u.created, hasPassword: Boolean(u.password), hasCode: Boolean(u.code_hash),
+  name: u.name, tag: u.tag, badge: u.badge || badgeFor(u.tag, u.name), email: u.email, login: u.login, created: u.created, hasPassword: Boolean(u.password), hasCode: Boolean(u.code_hash),
   twoStep: Boolean(u.two_step), hidden: Boolean(u.hidden), mail: { beaten: Boolean(u.mail_beaten), results: Boolean(u.mail_results) },
 });

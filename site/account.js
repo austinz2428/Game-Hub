@@ -4,7 +4,7 @@
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { COLOURS, drawBadge, partsOf, someBadge } from '../shared/badge.js';
 import { problemWith } from '../shared/password.js';
-import { api } from './api.js';
+import { api, can } from './api.js';
 import { badgeMaker, digits, el, escape, field, secret, toggle } from './parts.js';
 import controls from './controls.css?text';
 import css from './account.css?text';
@@ -34,7 +34,7 @@ export function setUser(u) {
 /* ---------- The window ---------- */
 
 let root, dialog, page, card, settled = null, busy = false, turn = 0;
-let made; // the account being made: { name, badge, flow, email }
+let made; // the account being made: { name, badge } with { flow, email }, or { login } where the hub can't send email
 
 function build() {
   // Names and codes are set in the hub's figures. The games don't load that typeface themselves, and a shadow root can't.
@@ -116,7 +116,25 @@ const randomBadge = () => someBadge((n) => Math.floor(Math.random() * n));
 /* ---------- Making an account ---------- */
 
 let reason = '';
+const copyButton = (text) => { const b = button('Copy', async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select the code to copy it'; } }); return b; };
+
+/** The first step where the hub can't send email. */
+function pickLogin() {
+  const f = field('Username', 'name="username" autocomplete="username" maxlength="20" spellcheck="false" autocapitalize="none"', 'You sign in with this. The name others see comes next.');
+  f.input.value = made?.typed || '';
+  made = { ...made, badge: made?.badge || randomBadge() };
+  const go = el('<button class="btn solid">Continue</button>');
+  show(reason || 'Create your account', [
+    form([f, go], () => {
+      if (!f.input.value.trim()) { f.wrong('Pick a username.'); f.input.focus(); return; }
+      work(go, f.wrong, async () => { made.typed = f.input.value.trim(); made.login = (await api('POST', 'name', { login: made.typed })).login; made.name ??= made.typed; player(); });
+    }),
+    line('Already have an account?', link('Sign in', () => enter(f.input.value))),
+  ], { step: 1 });
+}
+
 function join(email = '') {
+  if (!can.mail) { if (email) made = { ...made, typed: email }; pickLogin(); return; }
   made = { badge: made?.badge || randomBadge() };
   const f = field('Email', 'type="email" name="email" autocomplete="email" inputmode="email" maxlength="255" spellcheck="false" autocapitalize="none"'); f.input.value = email;
   const go = el('<button class="btn solid">Send me a code</button>');
@@ -148,56 +166,67 @@ function code(sent, { step = 0, title = 'Check your email', check = (c) => api('
 function player() {
   const name = field('Name', 'name="name" maxlength="20" autocomplete="nickname" spellcheck="false"');
   name.input.value = made.name || '';
-  const maker = badgeMaker(made.badge, (b) => { made.badge = b; made.touched = true; showCard(3); });
-  name.input.addEventListener('input', () => {
+  const step = can.mail ? 3 : 2;
+  const maker = badgeMaker(made.badge, (b) => { made.badge = b; made.touched = true; showCard(step); });
+  const named = () => {
     made.name = name.input.value.trim();
     if (!made.touched) { const p = partsOf(made.badge); made.badge = `${p.pattern}.${p.a}.${p.b}.${(/[\p{L}\p{N}]/u.exec(made.name)?.[0] || '').toUpperCase()}`; maker.set(made.badge); }
-    showCard(3);
-  });
+    showCard(step);
+  };
+  name.input.addEventListener('input', named);
   show('Make your player', [
     form([name, row(button('Shuffle the badge', () => maker.shuffle(made.name))), maker, el('<button class="btn solid">Continue</button>')], () => {
       if (!name.input.value.trim()) { name.wrong('Enter a name. It shows on the leaderboards.'); name.input.focus(); return; }
       made.name = name.input.value.trim(); wayIn();
     }),
-  ], { step: 3, back: () => join(made.email) });
+  ], { step, back: () => join(made.email) });
+  if (made.name) named();
 }
 
 function wayIn() {
-  const pass = secret('Password', () => [made.email, made.name]), wrong = alarm();
+  const known = [made.email, made.login, made.name], pass = secret('Password', () => known), wrong = alarm();
   const ways = [
     ['passkey', ICONS.key, 'Passkey', 'Your fingerprint, face or PIN. Nothing to remember.', PASSKEY],
     ['password', ICONS.lock, 'Password', 'Works in any browser.', true],
-    ['email', ICONS.mail, 'Email code', 'We email you six digits each time.', true],
+    ['email', ICONS.mail, 'Email code', 'We email you six digits each time.', can.mail],
   ].filter((w) => w[4]);
   let way = made.way || ways[0][0];
   const list = el(`<div class="ways" role="radiogroup" aria-labelledby="t">${ways.map(([id, icon, name, hint]) => `<label>${icon}<b>${name}</b><span class="hint">${hint}</span><input type="radio" name="way" value="${id}"></label>`).join('')}</div>`);
   const paint = () => { made.way = way; pass.hidden = way !== 'password'; list.querySelector(`[value=${way}]`).checked = true; };
   list.onchange = (e) => { way = e.target.value; wrong.textContent = ''; paint(); if (way === 'password') pass.input.focus(); };
-  const user = el(`<input class="ghost" type="email" autocomplete="username" value="${escape(made.email)}" tabindex="-1" aria-hidden="true" readonly>`); // so a password manager files it under the right address
+  const user = el(`<input class="ghost" type="text" autocomplete="username" value="${escape(made.email || made.login)}" tabindex="-1" aria-hidden="true" readonly>`); // so a password manager files it under the right account
   const go = el('<button class="btn solid">Create account</button>');
   paint();
   show('How do you want to sign in?', [form([user, list, pass, wrong, go], () => {
-    const problem = way === 'password' && (pass.check() || problemWith(pass.input.value, [made.email, made.name]));
+    const problem = way === 'password' && (pass.check() || problemWith(pass.input.value, known));
     if (problem) { pass.wrong(problem); pass.input.focus(); return; }
     work(go, (t, e) => { if (e?.data?.field === 'password') pass.wrong(t); else wrong.textContent = t; }, async () => {
-      const { flow, name, badge } = made;
-      if (way !== 'passkey') return next(await api('POST', 'join', { flow, name, badge, ...(way === 'password' && { password: pass.input.value }) }));
-      const options = await api('POST', 'passkey/new', { flow, name, badge });
+      const { flow, login, name, badge } = made;
+      if (way !== 'passkey') return next(await api('POST', 'join', { flow, login, name, badge, ...(way === 'password' && { password: pass.input.value }) }));
+      const options = await api('POST', 'passkey/new', { flow, login, name, badge });
       next(await api('POST', 'passkey/save', await startRegistration({ optionsJSON: options })));
     });
-  })], { step: 4, back: player });
+  })], { step: can.mail ? 4 : 3, back: player });
   list.querySelector(':checked').focus();
 }
 
 function done() {
   const wrong = alarm();
   const set = (key) => async (on, input) => { try { setUser((await api('PUT', 'me', { [key]: on }, { keepalive: true })).user); } catch (e) { input.checked = !on; wrong.textContent = e.message; } };
-  const { name, badge } = user;
+  const { name, badge } = user, spare = el('<div class="spare" aria-live="polite"></div>');
   made = null;
+  // Nobody can be emailed a way back in here, so the backup code comes along at once
+  const code = async () => {
+    try {
+      const r = await api('POST', 'code'); setUser(r.user);
+      spare.replaceChildren(line('Keep this backup code somewhere safe. If you can’t sign in any other way, it’s the only thing that lets you back in, and it isn’t shown again.'), el(`<output class="secretcode">${r.code}</output>`), row(copyButton(r.code)));
+    } catch (e) { spare.replaceChildren(line(`Your backup code couldn’t be made. ${escape(e.message)}`, link('Try again', code))); }
+  };
+  if (!can.mail) code();
   show('Your account is ready', [
-    el('<p class="legend">Email me when</p>'),
-    toggle('Somebody takes my first place', '', false, set('beaten')),
-    toggle('My daily challenge results are in', '', false, set('results')),
+    ...(can.mail ? [el('<p class="legend">Email me when</p>'),
+      toggle('Somebody takes my first place', '', false, set('beaten')),
+      toggle('My daily challenge results are in', '', false, set('results'))] : [spare]),
     wrong, button(reason ? 'Send in my score' : 'Play', () => dialog.close(), 'solid'),
   ]);
   showCard(4, name, badge);
@@ -209,10 +238,13 @@ function done() {
 
 function enter(email = '') {
   made = null;
-  const mail = field('Email', 'type="email" name="email" autocomplete="username" inputmode="email" maxlength="255" spellcheck="false" autocapitalize="none"'), pass = secret('Password'), wrong = alarm();
+  const what = can.mail ? 'email address' : 'username';
+  const mail = can.mail ? field('Email', 'type="email" name="email" autocomplete="username" inputmode="email" maxlength="255" spellcheck="false" autocapitalize="none"')
+    : field('Username', 'name="username" autocomplete="username" maxlength="255" spellcheck="false" autocapitalize="none"');
+  const pass = secret('Password'), wrong = alarm();
   mail.input.value = email;
   const go = el('<button class="btn solid">Sign in</button>');
-  const say = (t, e) => { mail.wrong(); pass.wrong(); wrong.textContent = ''; (e?.data?.field === 'email' ? mail.wrong : e?.data?.field === 'password' ? pass.wrong : (x) => { wrong.textContent = x; })(t); };
+  const say = (t, e) => { mail.wrong(); pass.wrong(); wrong.textContent = ''; (['email', 'login'].includes(e?.data?.field) ? mail.wrong : e?.data?.field === 'password' ? pass.wrong : (x) => { wrong.textContent = x; })(t); };
   const emailed = button(`${ICONS.mail}Email me a code`, () => {
     if (!mail.input.value.trim()) { mail.wrong('Enter your email address first.'); mail.input.focus(); return; }
     work(emailed, say, async () => code(await api('POST', 'mail/code', { email: mail.input.value })));
@@ -220,11 +252,11 @@ function enter(email = '') {
   const passkey = button(`${ICONS.key}Use a passkey`, () => work(passkey, say, async () => next(await api('POST', 'passkey/check', await startAuthentication({ optionsJSON: await api('POST', 'passkey/ask') })))));
   show('Sign in', [
     form([mail, pass, wrong, go], () => {
-      if (!mail.input.value.trim()) { mail.wrong('Enter your email address.'); mail.input.focus(); return; }
-      if (!pass.input.value) { pass.wrong('Enter your password, or have a code sent to you.'); pass.input.focus(); return; }
+      if (!mail.input.value.trim()) { mail.wrong(`Enter your ${what}.`); mail.input.focus(); return; }
+      if (!pass.input.value) { pass.wrong(can.mail ? 'Enter your password, or have a code sent to you.' : 'Enter your password, or use a passkey.'); pass.input.focus(); return; }
       work(go, say, async () => next(await api('POST', 'enter', { email: mail.input.value, password: pass.input.value })));
     }),
-    row(emailed, ...(PASSKEY ? [passkey] : [])),
+    row(...(can.mail ? [emailed] : []), ...(PASSKEY ? [passkey] : [])),
     el('<hr>'),
     line('New here?', link('Create an account', () => join(mail.input.value))),
     line('Lost everything else?', link('Use a backup code', backup)),
@@ -248,7 +280,7 @@ function proof(why, ready) {
   made = null;
   const wrong = alarm(), pass = user.hasPassword && secret('Password'), go = el('<button class="btn solid">Confirm</button>');
   const say = (t, e) => { if (pass && e?.data?.field === 'password') pass.wrong(t); else wrong.textContent = t; };
-  const emailed = user.email && button(`${ICONS.mail}Email me a code`, () => work(emailed, say, async () => {
+  const emailed = can.mail && user.email && button(`${ICONS.mail}Email me a code`, () => work(emailed, say, async () => {
     const send = () => api('POST', 'prove/mail');
     const sent = await send();
     code(sent, { title: 'Confirm it’s you', check: (c) => api('POST', 'prove/code', { flow: sent.flow, code: c }), again: send, after: ready, back: () => proof(why, ready) });
@@ -269,9 +301,12 @@ function open(first) {
   first();
 }
 
+/** Whether the hub can send email decides what the window asks for. The page has usually heard by now. */
+const known = async () => { if (can.mail === undefined) await api('GET', 'me').catch(() => {}); };
+
 /** Opens the window. The promise gives whoever is signed in once it closes, or null. */
 export function openAccount(why = '', { signIn = false } = {}) {
-  return new Promise((finish) => { open(() => { reason = why; if (signIn) enter(); else join(); }); settled = () => finish(user); });
+  return known().then(() => new Promise((finish) => { open(() => { reason = why; if (signIn) enter(); else join(); }); settled = () => finish(user); }));
 }
 
 /** Has the player show it is them. Gives whether they did. */

@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node build.mjs && node serve.mjs",
+    "online": "node online/deploy.mjs",
     "test": "node --test tests/unit/",
     "test:site": "playwright test"
   },

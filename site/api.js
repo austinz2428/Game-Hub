@@ -4,6 +4,9 @@ export class Trouble extends Error {
   constructor(message, status, data = {}) { super(message); this.status = status; this.data = data; }
 }
 
+/** What this hub can do. mail: whether it can send email. Without that, accounts have a username instead of an address. */
+export const can = { mail: undefined };
+
 export async function api(method, path, body, more = {}) {
   let res;
   try {
@@ -12,6 +15,7 @@ export async function api(method, path, body, more = {}) {
     throw new Trouble('The hub can’t be reached. Check your connection and try again.', 0);
   }
   const data = await res.json().catch(() => ({}));
+  if ('mail' in data) can.mail = data.mail;
   if (!res.ok) throw new Trouble(data.error || 'Something went wrong. Try again.', res.status, data);
   return data;
 }
