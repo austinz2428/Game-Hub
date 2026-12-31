@@ -15,9 +15,11 @@ The front page is a title screen: the logo, a short list, and a full-screen phot
 - **Pool Hall**: eight games from 8 ball to snooker
 - **Across the board**: chess at a 3D table
 - **Overhead**: big-wave surfing
-- **Matchday**: football under floodlights, with clubs, national teams and a cup
+- **Matchday**: soccer under floodlights, with clubs, national teams and a cup
 
 ![A game of chess in progress against Duska, a night moth, at a table in a library](assets/chess.jpg)
+
+![A soccer match in Matchday: a striker takes the ball past the goalkeeper, seen in the replay of the goal](assets/matchday.jpg)
 
 ![Today's leaderboard for Matchday, with made-up players](assets/leaderboards.jpg)
 
@@ -91,14 +93,14 @@ Wrangler needs Node 22 or newer. Passkeys belong to the address they were made o
 
 ## Credits
 
-- Surfers and footballers: made with MakeHuman / MPFB assets (CC0)
+- Surfers and soccer players: made with MakeHuman / MPFB assets (CC0)
 - Running and kicking motion: Carnegie Mellon University motion capture database, mocap.cs.cmu.edu (created with funding from NSF EIA-0196217)
 - Sea sounds: ["Oceanwavescrushing"](https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg) by Luftrum ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cut and looped); public domain: [strong sea waves, Brighton](https://archive.org/details/aporee_27515_31722) by RorySmith, [wave punch, Funchal](https://archive.org/details/aporee_28097_32376) by maciej janasik, [under water, Tenby](https://archive.org/details/aporee_52930_60490) by david.j.pitt
-- Football crowds, all marked public domain or CC0: [Benfica v Vitória de Setúbal, Estádio da Luz](https://archive.org/details/aporee_22905_26605) by Carlos Felgueiras, [Napoli scoring at home](https://archive.org/details/aporee_67254_77805) by timmermans.noa, [Galatasaray v Gençlerbirliği, Türk Telekom Arena](https://archive.org/details/aporee_22882_26577) by emreyucelen, [TSV 1860 München v SC Verl](https://archive.org/details/aporee_60842_69928) by Gerhard Wicho, [France v USA, 2018](https://commons.wikimedia.org/wiki/File:Match_amical_France-USA_-_58241_spectateurs_-_Action_rat%C3%A9e_sur_faute_21h38.ogg) by Romainbehar
+- Soccer crowds, all marked public domain or CC0: [Benfica v Vitória de Setúbal, Estádio da Luz](https://archive.org/details/aporee_22905_26605) by Carlos Felgueiras, [Napoli scoring at home](https://archive.org/details/aporee_67254_77805) by timmermans.noa, [Galatasaray v Gençlerbirliği, Türk Telekom Arena](https://archive.org/details/aporee_22882_26577) by emreyucelen, [TSV 1860 München v SC Verl](https://archive.org/details/aporee_60842_69928) by Gerhard Wicho, [France v USA, 2018](https://commons.wikimedia.org/wiki/File:Match_amical_France-USA_-_58241_spectateurs_-_Action_rat%C3%A9e_sur_faute_21h38.ogg) by Romainbehar
 - Ball strikes: cut from ["Match de football", Aix-les-Bains](https://archive.org/details/aporee_59099_67822) by georgescastagne ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cleaned up and shortened)
 - Referee's whistle: a Fox 40 from [The Designer's Choice UCS Collection, Whistles](https://archive.org/details/Designers-Choice-Collection-Whistles) by Nicholas A. Judy (CC0)
 - Table sounds: [Pool And Billiards SFX](https://papapleygames.itch.io/pool-and-billiards) by Suraj Kispotta (CC0)
 - [three.js](https://threejs.org), PeerJS and [SimpleWebAuthn](https://simplewebauthn.dev) (MIT)
 - Typefaces, all under the SIL Open Font License: [Sofia Sans](https://github.com/lettersoup/Sofia-Sans), [Gabarito](https://github.com/naipefoundry/gabarito), Alfa Slab One, Archivo, Barlow, Kalam, Saira Condensed and Saira Extra Condensed
 
-Matchday's clubs, players and sponsors are fictional, including the players of the national teams. It is not connected with FIFA or any football association.
+Matchday's clubs, players and sponsors are fictional, including the players of the national teams. It is not connected with FIFA or any soccer association.
