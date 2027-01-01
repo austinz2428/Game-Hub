@@ -1,15 +1,17 @@
 // Other browsers have to work out exactly the same shots, moves, waves and matches as the server does. This plays each game in
 // WebKit and in the Firefox installed here, then replays the logs in Node: node tests/browsers.mjs (needs a --dev server).
+// It also has Firefox and Chromium play soccer against each other, which only works if both see the same match.
 // WEBKIT names a WebKit of Playwright's that is installed already.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { webkit } from '@playwright/test';
+import { chromium, webkit } from '@playwright/test';
 import { format, boardOf } from '../shared/boards.js';
 import { replay, settle } from '../shared/replay.js';
-import { playChess, playMatch, playPool, rideWave } from './site/hub.js';
+import { startBroker } from './site/broker.js';
+import { playChess, playMatch, playPool, playTogether, rideWave } from './site/hub.js';
 
 const url = process.env.HUB || 'http://localhost:4200', FIREFOX = 'C:/Program Files/Mozilla Firefox/firefox.exe';
 const { ws: Socket } = createRequire(import.meta.url)(path.resolve('node_modules/playwright-core/lib/utilsBundle.js'));
@@ -60,9 +62,10 @@ async function inWebkit(game) {
   } finally { await b.close(); }
 }
 
-async function inFirefox(game, port) {
+/** Opens the installed Firefox and hands over its page: play(visit, evaluate) */
+async function inFirefox(port, play) {
   const profile = mkdtempSync(path.join(tmpdir(), 'hub-ff-'));
-  writeFileSync(path.join(profile, 'user.js'), 'user_pref("browser.shell.checkDefaultBrowser",false);user_pref("media.volume_scale","0.0");user_pref("datareporting.policy.dataSubmissionEnabled",false);');
+  writeFileSync(path.join(profile, 'user.js'), 'user_pref("browser.shell.checkDefaultBrowser",false);user_pref("media.volume_scale","0.0");user_pref("datareporting.policy.dataSubmissionEnabled",false);user_pref("media.peerconnection.ice.obfuscate_host_addresses",false);user_pref("media.peerconnection.ice.loopback",true);');
   const ff = spawn(FIREFOX, ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port', String(port), '--width', '900', '--height', '600'], { stdio: 'ignore' });
   let ws;
   try {
@@ -72,7 +75,7 @@ async function inFirefox(game, port) {
     const send = (method, params) => new Promise((r, no) => { asked.set(++id, (d) => (d.type === 'error' ? no(new Error(d.message)) : r(d.result))); ws.send(JSON.stringify({ id, method, params })); });
     await send('session.new', { capabilities: {} });
     const { context } = (await send('browsingContext.getTree', {})).contexts[0];
-    await check('Firefox', game, (u) => send('browsingContext.navigate', { context, url: u, wait: 'complete' }), async (expression) => {
+    await play((u) => send('browsingContext.navigate', { context, url: u, wait: 'complete' }), async (expression) => {
       const r = await send('script.evaluate', { expression, target: { context }, awaitPromise: true });
       if (r.type === 'exception') throw new Error(r.exceptionDetails.text);
       return r.result.value;
@@ -80,9 +83,30 @@ async function inFirefox(game, port) {
   } finally { ws?.close(); spawn('taskkill', ['/PID', String(ff.pid), '/T', '/F'], { stdio: 'ignore' }); }
 }
 
-const only = process.argv[2];
-await Promise.all(Object.keys(PLAN).flatMap((game, i) => [
-  only !== 'firefox' && inWebkit(game).catch((e) => { console.log(`FAILED WebKit  ${game}: ${e.message}`); process.exitCode = 1; }),
-  only !== 'webkit' && inFirefox(game, 5360 + i).catch((e) => { console.log(`FAILED Firefox ${game}: ${e.message}`); process.exitCode = 1; }),
-]));
+/** Firefox makes the link, Chromium follows it, and a bot plays each side for a minute and a half. Every two seconds of it, both have to have got to the same place. */
+async function together(port) {
+  const broker = await startBroker(), b = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  try {
+    await inFirefox(port, async (visit, evaluate) => {
+      const until = async (ask) => { for (let i = 0; i < 160; i++) { if (await ask()) return; await wait(250); } throw new Error(`waited too long for ${ask}`); };
+      await visit(`${url}/play/football/`); await until(() => evaluate('window.game?.mode === "menu"'));
+      const link = await evaluate(`window.__test = true; window.broker = ${JSON.stringify(broker.options)}; document.querySelector('[data-do=invite]').click(); game.F.minutes(120); game.F.link`);
+      const page = await b.newPage({ viewport: { width: 900, height: 600 } }); await page.addInitScript((o) => { window.broker = o; window.__test = true; }, broker.options); await page.goto(link);
+      await until(() => page.evaluate('Boolean(window.game?.F?.up && game.F.room.home)')); await page.evaluate('game.F.ready()'); await evaluate('game.F.ready(), 1'); await until(() => evaluate('Boolean(game.M)'));
+      const bot = `window.enough = 5400; ${playTogether}.then(JSON.stringify)`, [x, y] = (await Promise.all([evaluate(bot), page.evaluate(bot)])).map(JSON.parse);
+      const both = Object.keys(x.checks).filter((f) => f in y.checks), same = both.length > 40 && both.every((f) => x.checks[f] === y.checks[f]) && !x.split && !y.split;
+      console.log(`${same ? 'ok    ' : 'WRONG '} Firefox against Chromium: the same match at ${both.filter((f) => x.checks[f] === y.checks[f]).length} of ${both.length} moments`); if (!same) process.exitCode = 1;
+    });
+  } finally { await b.close(); broker.stop(); }
+}
+
+const only = process.argv[2], game1 = process.argv[3]; // both can be left out
+const failed = (what) => (e) => { console.log(`FAILED ${what}: ${e.message}`); process.exitCode = 1; };
+await Promise.all([
+  ...Object.keys(PLAN).flatMap((game, i) => only !== 'friends' && (!game1 || game === game1) && [
+    only !== 'firefox' && inWebkit(game).catch(failed(`WebKit  ${game}`)),
+    only !== 'webkit' && inFirefox(5360 + i, (visit, evaluate) => check('Firefox', game, visit, evaluate)).catch(failed(`Firefox ${game}`)),
+  ]),
+  (!only || only === 'friends') && together(5370).catch(failed('Firefox against Chromium')),
+]);
 process.exit();

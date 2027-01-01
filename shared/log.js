@@ -47,17 +47,36 @@ export class MatchLog {
   constructor() { this.runs = []; }
 
   /** Rounds a step to what the log can hold and remembers it. The match has to use what comes back. */
-  step({ x, z, sprint, held = {}, hit = {} }) {
-    const a = Math.round(x * FULL), b = Math.round(z * FULL), R = this.runs, n = R.length;
-    const keys = [sprint, ...HELD.map((k) => held[k]), ...HITS.map((k) => hit[k])].reduce((sum, on, i) => sum | (on ? 1 << i : 0), 0);
-    if (n && R[n - 3] === a && R[n - 2] === b && R[n - 1] === keys && R[n - 4] < FULL) R[n - 4]++; else R.push(1, a, b, keys);
+  step(input) {
+    const [a, b, keys] = small(input);
+    this.add(a, b, keys);
     return played(a, b, keys);
+  }
+  add(a, b, keys) {
+    const R = this.runs, n = R.length;
+    if (n && R[n - 3] === a && R[n - 2] === b && R[n - 1] === keys && R[n - 4] < FULL) R[n - 4]++; else R.push(1, a, b, keys);
   }
 
   toString() { return pack(new Uint8Array(Int16Array.from(this.runs).buffer)); }
 }
 
-const played = (a, b, keys) => {
+/** A step as three whole numbers: the stick to either side and along, and the buttons. */
+export const small = ({ x, z, sprint, held = {}, hit = {} }) => [
+  Math.round(x * FULL), Math.round(z * FULL),
+  [sprint, ...HELD.map((k) => held[k]), ...HITS.map((k) => hit[k])].reduce((sum, on, i) => sum | (on ? 1 << i : 0), 0),
+];
+/** Whether three numbers can be a step at all. */
+export const isStep = (a, b, keys) => [a, b, keys].every(Number.isInteger) && Math.hypot(a, b) <= FULL + 2 && keys >= 0 && keys < 1 << (1 + HELD.length + HITS.length);
+/** The steps of a packed match as small numbers, one after another in one long list. */
+export function unfold(packed) {
+  const runs = new Int16Array(unpack(packed).buffer), all = [];
+  if (runs.length % 4) throw new Error('Cut short');
+  for (let i = 0; i < runs.length; i += 4) for (let n = runs[i]; n > 0; n--) all.push(runs[i + 1], runs[i + 2], runs[i + 3] & 0xffff);
+  return all;
+}
+
+/** What small() made, as the match wants it. */
+export const played = (a, b, keys) => {
   const on = (i) => Boolean(keys & (1 << i));
   return { x: a / FULL, z: b / FULL, sprint: on(0), held: Object.fromEntries(HELD.map((k, i) => [k, on(1 + i)])), hit: Object.fromEntries(HITS.map((k, i) => [k, on(1 + HELD.length + i)])) };
 };

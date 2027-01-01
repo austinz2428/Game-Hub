@@ -1,11 +1,16 @@
 // Builds the hub and its four games into dist/. With --dev the games keep their testing hooks and it goes to .test-site/.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { build } from 'esbuild';
 
 const dev = process.argv.includes('--dev'), out = dev ? '.test-site' : 'dist';
 rmSync(out, { recursive: true, force: true });
+
+// Two people can only play soccer together when both have the same rules of play, so each copy knows which ones it has
+const rules = createHash('sha256'); for (const dir of ['games/football/js', 'shared']) for (const f of readdirSync(dir).sort()) rules.update(readFileSync(`${dir}/${f}`));
+const BUILD = JSON.stringify(rules.digest('hex').slice(0, 12));
 
 const asText = { // import css from './x.css?text': styles for inside the account window's shadow root
   name: 'as-text',
@@ -17,7 +22,7 @@ const asText = { // import css from './x.css?text': styles for inside the accoun
 const bundle = (entry, dir, more = {}) => build({
   entryPoints: [entry], outdir: `${out}${dir}`, entryNames: 'main', assetNames: 'assets/[name]-[hash]', publicPath: '.',
   bundle: true, format: 'esm', target: ['chrome111', 'firefox115', 'safari16.4'], minify: !dev, legalComments: 'none', logLevel: 'warning',
-  loader: { '.bin': 'file', '.webp': 'file', '.woff2': 'file', '.woff': 'file' }, define: { DEV: String(dev) }, plugins: [asText], ...more,
+  loader: { '.bin': 'file', '.webp': 'file', '.woff2': 'file', '.woff': 'file' }, define: { DEV: String(dev), BUILD }, plugins: [asText], ...more,
 });
 const copy = (from, to, names) => { mkdirSync(`${out}${to}`, { recursive: true }); for (const n of names) cpSync(`${from}/${n}`, `${out}${to}/${n}`, { recursive: true }); };
 
@@ -29,7 +34,7 @@ await Promise.all([
   bundle('games/chess/src/main.js', '/play/chess'),
   bundle('games/chess/src/worker.js', '/play/chess', { entryNames: 'worker', format: 'iife' }),
 ]);
-copy('site', '', ['index.html', '404.html', '_headers', 'photo', 'account']);
+copy('site', '', ['index.html', '404.html', '_headers', 'photo', 'account', 'vendor']);
 cpSync('assets/logo.svg', `${out}/favicon.svg`);
 // The picture that goes with a shared link needs the site's full address, so it is only there once SITE is filled in
 const [, address] = /^SITE = "([^"]+?)\/?"/m.exec(readFileSync('wrangler.toml', 'utf8')) || [];

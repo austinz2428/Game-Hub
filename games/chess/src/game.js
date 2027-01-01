@@ -36,27 +36,36 @@ export class Game {
     ids.forEach((id, i) => { const c = this.av[i]; if (c?.id === id) return; c?.dispose(); const a = this.av[i] = new Avatar(id, i); this.scene.add(a.root); a.update(.001); });
   }
 
+  /** an empty table again, before the next game is set up */
+  clear() { this.gen++; this.tweens = []; this.ask = this.held = this.over = this.last = this.targets = this.cursor = null; this.mail = []; this.busy = false; this.phase = 'idle'; this.pos = new Position(); this.hist = []; this.sans = []; this.setup(); this.world.writeSheet(['', ''], []); this.paint(); }
   /** seed decides the computer's luck. moves are already on the board when it starts, and the first `base` of them can't be undone. */
-  start({ ids, control, you, level, seed, moves = [], base = 0 }) {
-    this.level = level; this.seed = seed; this.base = base; this.gen++; this.tweens = []; this.ask = null; this.control = control; this.you = you; this.cast(ids); this.pos = new Position(); this.hist = []; this.sans = []; this.held = null; this.over = null; this.last = null; this.busy = false; this.targets = null; this.cursor = null;
+  start({ ids, control, you, level, seed, moves = [], base = 0, names }) {
+    this.names = names || ids.map(i => CAST[i].name); this.mail = []; this.level = level; this.seed = seed; this.base = base; this.gen++; this.tweens = []; this.ask = null; this.control = control; this.you = you; this.cast(ids); this.pos = new Position(); this.hist = []; this.sans = []; this.held = null; this.over = null; this.last = null; this.busy = false; this.targets = null; this.cursor = null;
     this.setup(); for (const m of moves) this.lay(m); for (const a of this.av) { a.hands.forEach(h => { h.locked = h.still = false; a.rest(h); }); a.mood('calm'); a.emoting = false; a.tiltGoal = 0; a.leanMore = 0; }
     this.pieces.forEach(p => { const y = p.mesh.position.y, d = .02 * (F(p.sq) + (p.side ? 7 - R(p.sq) : R(p.sq))); p.mesh.position.y = y + .12; p.mesh.scale.setScalar(.001); this.tween(.32 + d, t => { const u = Math.max(0, (t * (.32 + d) - d) / .32); p.mesh.position.y = y + .12 * (1 - u) ** 2; p.mesh.scale.setScalar(Math.max(.001, Math.min(1, u * 1.6))); }, x => x).then(() => { if (p.sq % 3 === 0) sfx.place(1); }); });
-    this.phase = 'play'; this.world.sheetFor(you); this.world.writeSheet([ids[0], ids[1]].map(i => CAST[i].name), this.sans); this.paint(); this.next();
+    this.phase = 'play'; this.world.sheetFor(you); this.world.writeSheet(this.names, this.sans); this.paint(); this.next();
   }
   human(side = this.pos.turn) { return this.control[side] === 'human'; }
   canAct() { return this.phase === 'play' && !this.busy && this.human(); }
 
+  /** a friend's move, from the other end of the line. Returns whether it is one they can make */
+  hear(id, ply) { if (this.phase !== 'play' || ply !== this.hist.length || this.mail.length || this.control[this.pos.turn] !== 'remote') return false; const m = this.pos.legal().find(x => uci(x) === id); if (!m) return false; this.mail.push(m); this.post(); return true; }
+  post() { if (this.ask?.remote && this.mail.length) { const a = this.ask; this.ask = null; a.done(this.mail.shift()); } }
+  /** somebody has given up */
+  quit(winner, why) { if (this.phase !== 'play') return; this.letGo(); this.ask = null; this.finish({ winner, why }); }
+
   async next() {
+    if (this.phase !== 'play') return;
     const gen = this.gen, r = this.pos.result(); this.targets = null; this.paint(); this.on.status();
     if (r) return this.finish(r);
     if (this.human()) { this.legal = this.pos.legal(); this.on.turn(); return; }
-    const side = this.pos.turn, a = this.av[side], t0 = this.time; a.mood(this.pos.inCheck() ? 'worry' : 'think');
+    const side = this.pos.turn, a = this.av[side], t0 = this.time, remote = this.control[side] === 'remote'; a.mood(this.pos.inCheck() ? 'worry' : 'think');
     this.wait(.55).then(() => { if (gen === this.gen && this.ask && !a.emoting) { a.chin(); a.tiltGoal = .1; } });
-    const id = ++this.askId, move = await new Promise(done => { this.ask = { id, done }; this.worker.postMessage({ id, moves: this.hist.map(h => h.m), level: this.level, seed: this.seed }); });
+    const id = ++this.askId, move = await new Promise(done => { this.ask = { id, done, remote }; if (remote) this.post(); else this.worker.postMessage({ id, moves: this.hist.map(h => h.m), level: this.level, seed: this.seed }); });
     if (gen !== this.gen) return;
-    const least = this.hist.length < 2 ? 1.0 : 1.3 + Math.random() * 1.3; if (this.time - t0 < least) await this.wait(least - (this.time - t0)); if (gen !== this.gen) return;
+    const least = remote ? 0 : this.hist.length < 2 ? 1.0 : 1.3 + Math.random() * 1.3; if (this.time - t0 < least) await this.wait(least - (this.time - t0)); if (gen !== this.gen) return;
     while (a.emoting) { await this.wait(.1); if (gen !== this.gen) return; }
-    a.tiltGoal = 0; a.chinUp = false; a.focus = at(F(from(move)), R(from(move))); a.focusUntil = this.time + .5; await this.wait(.2); if (gen !== this.gen) return; this.perform(move);
+    a.tiltGoal = 0; a.chinUp = false; a.focus = at(F(from(move)), R(from(move))); a.focusUntil = this.time + .5; await this.wait(.2); if (gen !== this.gen || this.phase !== 'play') return; this.perform(move);
   }
 
   // ---- choreography. All positions handed to hands are in the avatar's space.
@@ -77,7 +86,7 @@ export class Game {
   async perform(m, inHand = false) {
     const gen = this.gen, side = this.pos.turn, a = this.av[side], b = this.av[side ^ 1], [rh, lh] = a.hands, f = from(m), t = to(m), piece = this.on_(f), ok = () => gen === this.gen; this.busy = true; this.targets = null; this.focusSq = t;
     const capSq = isEp(m) ? t + (side ? 16 : -16) : t, taken = isCap(m) ? this.on_(capSq) : null, dest = at(F(t), R(t)), rec = { m, piece, taken, from: f, capSq }, slot = taken && this.slot(side), brisk = inHand ? .8 : 1;
-    const san = this.pos.san(m); this.pos.make(m); this.hist.push(rec); this.sans.push(san); this.last = [f, t]; piece.sq = t; if (taken) taken.off = true; this.paint();
+    const san = this.pos.san(m); this.pos.make(m); this.hist.push(rec); this.sans.push(san); this.last = [f, t]; piece.sq = t; if (taken) taken.off = true; this.paint(); if (this.human(side)) this.on.played(uci(m));
     a.focus = null; const jobs = [];
     if (!inHand) { jobs.push((async () => { await this.grab(a, rh, this.gripAt(piece, piece.mesh.position), .5); if (ok()) this.hold(piece, rh); })()); }
     if (taken) jobs.push((async () => {
@@ -91,7 +100,7 @@ export class Game {
     this.drop(piece, dest); this.release(a, rh, !(this.human(side) && this.you === side));
     if (promo(m)) { rec.promo = piece.k; piece.k = promo(m); piece.mesh.geometry = pieceGeometry(piece.k); sfx.check(); this.tween(.4, u => piece.mesh.scale.setScalar(1 + Math.sin(u * Math.PI) * .22)); }
     if (isCastle(m)) { const k = t > f, rk = this.on_((f & 112) + (k ? 7 : 0)), s = (f & 112) + (k ? 5 : 3), h = lh; rec.rook = rk; rec.rookFrom = rk.sq; rk.sq = s; await this.grab(a, h, this.gripAt(rk, rk.mesh.position), .4); if (!ok()) return; this.hold(rk, h); await this.carry(a, h, this.gripAt(rk, at(F(s), R(s))), .45, .11); if (!ok()) return; this.drop(rk, at(F(s), R(s))); this.release(a, h); }
-    this.world.writeSheet(this.av.map(x => x.def.name), this.sans);
+    this.world.writeSheet(this.names, this.sans);
     a.mood(taken && VALUE[taken.k] > 2 ? 'grin' : 'calm'); const chk = this.pos.inCheck(); if (chk) { sfx.check(); b.mood('worry'); a.mood('grin'); }
     this.on.moved(san, side); this.wait(1.5).then(() => { if (ok() && this.phase === 'play') { a.mood('calm'); if (!this.pos.inCheck() && !this.ask) b.mood('calm'); } });
     this.paint(); await this.wait(.12); if (!ok()) return; this.busy = false; this.next();
@@ -115,7 +124,7 @@ export class Game {
     if (isCastle(m)) { const k = t > f; rec.rook = this.on_((f & 112) + (k ? 7 : 0)); rec.rookFrom = rec.rook.sq; put(rec.rook, (f & 112) + (k ? 5 : 3)); }
   }
   back() { return this.control.includes('cpu') && this.human() ? 2 : 1; } // against the computer, undo goes back to your own last move
-  canUndo() { return this.hist.length - this.base >= this.back() && this.control.includes('human') && (!this.busy || !!this.ask); }
+  canUndo() { return !this.control.includes('remote') && this.hist.length - this.base >= this.back() && this.control.includes('human') && (!this.busy || !!this.ask); }
   undo() {
     if (!this.canUndo() || this.busy) return; this.letGo(true); let n = this.back();
     this.gen++; this.ask = null; this.tweens = []; this.phase = 'play'; this.over = null;
@@ -123,7 +132,7 @@ export class Game {
     for (const p of this.pieces) { p.held = null; p.mesh.scale.setScalar(1); }
     while (n-- && this.hist.length) { const r = this.hist.pop(); this.sans.pop(); this.pos.undo(); r.piece.sq = r.from; if (r.promo) { r.piece.k = r.promo; r.piece.mesh.geometry = pieceGeometry(r.promo); } if (r.taken) { r.taken.off = false; r.taken.sq = r.capSq; } if (r.rook) r.rook.sq = r.rookFrom; }
     for (const p of this.pieces) if (!p.off) { const a = p.mesh.position.clone(), b = at(F(p.sq), R(p.sq)), z = p.mesh.rotation.z; if (a.distanceTo(b) > .001 || z) this.tween(.3, u => { p.mesh.position.lerpVectors(a, b, u); p.mesh.position.y += Math.sin(u * Math.PI) * .05; p.mesh.rotation.set(0, p.side ? Math.PI : 0, z * (1 - u)); }).then(() => sfx.place(p.k)); }
-    const h = this.hist[this.hist.length - 1]; this.last = h ? [h.from, to(h.m)] : null; this.world.writeSheet(this.av.map(x => x.def.name), this.sans); this.next();
+    const h = this.hist[this.hist.length - 1]; this.last = h ? [h.from, to(h.m)] : null; this.world.writeSheet(this.names, this.sans); this.next();
   }
 
   // ---- the player's own hand

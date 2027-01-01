@@ -29,7 +29,7 @@ export class Input {
     }, true);
     addEventListener('mouseup', e => { for (const a of this.actions('Mouse' + e.button)) this.down.delete(a); }); addEventListener('contextmenu', e => e.preventDefault(), true); // nothing on the page to copy, and the button is part of the controls
     addEventListener('keyup', e => { for (const a of this.actions(e.code)) this.down.delete(a); });
-    document.addEventListener('pointerlockchange', () => { const idle = !this.on || this.loose; if (document.pointerLockElement) { if (idle) document.exitPointerLock(); } else if (!idle) this.onpause(); }); // Esc gives the pointer back before the page hears of it
+    document.addEventListener('pointerlockchange', () => { const idle = !this.on || this.loose; if (document.pointerLockElement) { if (idle) document.exitPointerLock(); } else if (!idle) this.onpause(true); }); // Esc gives the pointer back before the page hears of it
     addEventListener('blur', () => { this.down.clear(); this.touch.held.clear(); this.touch.x = this.touch.z = 0; });
   }
   /** in play: presses reach the match. Out of play the pointer is given back */

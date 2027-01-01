@@ -6,9 +6,11 @@ import './js/clips.js';
 import './js/sound.js';
 import './js/render.js';
 import './js/scene.js';
-import './js/net.js';
 import { play } from './js/game.js';
+import { isCode, newCode, open, random } from '../../site/friend.js';
 import { connect } from '../../site/hub.js';
+
+globalThis.Net = { open: (code, seat, id, on) => open('pool-hall', code, seat, id, on), random, isCode, newCode };
 
 // Two sets of best scores into one: the most points at snooker, the fewest shots at everything else
 function bests(a = {}, b = {}) {

@@ -67,6 +67,7 @@ export class Stage {
   markers() { // the triangle above the controlled player
     const [c, x] = cv(64, 64); x.lineJoin = 'round'; x.fillStyle = '#fff'; x.strokeStyle = 'rgba(8,10,18,.9)'; x.lineWidth = 8; x.beginPath(); x.moveTo(10, 14); x.lineTo(54, 14); x.lineTo(32, 50); x.closePath(); x.stroke(); x.fill(); this.mk = new THREE_Sprite(tex(c)); this.mk.visible = false; this.g.add(this.mk);
     this.mk2 = new THREE_Sprite(this.mk.material.map); this.mk2.visible = false; this.mk2.scale.setScalar(.015); this.mk2.material.opacity = .8; this.g.add(this.mk2); // the team-mate called to press
+    this.mk3 = new THREE_Sprite(this.mk.material.map); this.mk3.visible = false; this.mk3.scale.setScalar(.015); this.mk3.material.opacity = .8; this.g.add(this.mk3); // the player your friend controls
     // where a ball in the air comes down: a ring on the turf, and a second one that closes on it as the ball drops
     const flat = (r0, r1, color, opacity, y) => { const m = new Mesh(new THREE.RingGeometry(r0, r1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false })); m.position.y = y; m.renderOrder = 3; m.userData.o = opacity; return m; }; this.ld = new THREE.Group(); this.ld.add(flat(0, .66, '#0c1019', .42, .02), flat(.44, .56, '#f4c64a', 1, .03), flat(0, .1, '#f4c64a', 1, .03)); this.ldR = flat(.93, 1, '#f6f3ea', .85, .03); this.ld.add(this.ldR); this.ld.visible = false; this.ldA = 0; this.g.add(this.ld);
   }

@@ -176,3 +176,20 @@ export const playMatch = `(async () => {
   G.gfx.render = render; delete G.input.take;
   return { score: G.M.teams.map((t) => t.score), side: G.M.o.human, steps: G.M.n };
 })()`;
+
+/** Plays one side of a friend match, as fast as the two pages can tell each other what they do. Run it in both at once. It goes on to full-time, or for window.enough steps. */
+export const playTogether = `(async () => {
+  const L = ${L}, { game: G } = window, act = (${footballer})(Math.random), bell = new MessageChannel(), rest = () => new Promise((r) => { bell.port1.onmessage = r; bell.port2.postMessage(0); });
+  G.input.take = () => act(G.M);
+  const { render } = G.gfx; G.gfx.render = () => {};
+  const checks = {};
+  while (!document.getElementById('full').classList.contains('on') && !(G.F?.duel.f >= window.enough)) {
+    if (!G.M || document.getElementById('notice').classList.contains('on')) throw new Error(document.getElementById('notice').innerText);
+    if (G.mode === 'intro') G.D.shT = 99;
+    const on = document.querySelector('#half.on [data-do=second]:not(:disabled)'); if (on) on.click();
+    if (G.D.canSkip) G.F.skip(G.M.n);
+    G.step(0.05); await rest(); if (G.F?.duel?.last) checks[G.F.duel.last[0]] = G.F.duel.last[1];
+  }
+  G.gfx.render = render; delete G.input.take;
+  return { score: G.M.teams.map((t) => t.score), steps: G.M.n, split: G.F.duel.split, stats: G.M.teams.map((t) => t.st), checks };
+})()`;

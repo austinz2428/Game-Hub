@@ -17,6 +17,8 @@ The front page is a title screen: the logo, a short list, and a full-screen phot
 - **Overhead**: big-wave surfing
 - **Matchday**: soccer under floodlights, with clubs, national teams and a cup
 
+Pool, chess and soccer can also be played with a friend on another computer or phone: make an invite link and send it.
+
 Ordinary play gets you on the leaderboards. Every game has a daily challenge, boards for its best single results, and two that any run can count for:
 
 | Game | From ordinary play | Best results |
@@ -59,6 +61,13 @@ A browser never sends a score. It gets a signed ticket that says which rack, gam
 
 The replay only works if every browser and the server get exactly the same numbers, so the game rules use the maths in `shared/fix.js` instead of `Math.sin` and the like.
 
+## Playing a friend
+
+Whoever makes the invite link keeps the table, and the friend who opens it gets the other seat. PeerJS's public server introduces the two browsers, and after that they talk to each other directly over WebRTC, so nothing of the game goes through the hub. These games don't count for the leaderboards. `site/friend.js` finds the friend and keeps the connection; each game decides what to say over it. Reloading the page brings either player back to the same game.
+
+- **Pool and chess** send each shot or move, which the other side plays too.
+- **Soccer** can't wait for turns. Both computers play the whole match and only send each other the buttons, 60 times a second (`games/football/js/duel.js`). What you press counts a moment later, 50 to 70 ms on a good connection, so that it has reached the other side by then. Every two seconds the two compare notes, and the match stops if they ever differ. Both players need the same version of the game.
+
 ## Accounts
 
 The hub online can't send email yet, so an account there starts with a username. Then the player picks a name, makes a badge, chooses a passkey or a password, and gets a backup code for when nothing else works.
@@ -77,10 +86,10 @@ On `/account/` players change their name, badge and password, add passkeys, sign
 
 ```
 npm test             # replays real runs of every game, and refuses made-up ones
-npm run test:site    # plays the site in Chromium, with email and without: accounts, boards, saves, each game
+npm run test:site    # plays the site in Chromium, with email and without: accounts, boards, saves, each game, friends
 ```
 
-The site tests need Python, which they use to change the test database. `npm test` takes about a minute, most of it in chess. `node tests/browsers.mjs` plays each game in WebKit and Firefox and checks that the server gets the same result.
+The site tests need Python, which they use to change the test database. `npm test` takes about a minute, most of it in chess. `node tests/browsers.mjs` plays each game in WebKit and Firefox and checks that the server gets the same result. It also plays soccer between Firefox and Chromium.
 
 `node build.mjs --dev` makes a test build in `.test-site` that lets the tests steer the games. Never deploy that one: it can play by itself.
 

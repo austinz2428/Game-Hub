@@ -12,7 +12,7 @@ export class Board {
     this.q = s => el.querySelector(s); this.pitch = this.q('.board'); this.shapes = this.q('.shapes'); this.say = t => { this.q('.sr').textContent = t; };
     this.pitch.addEventListener('pointerdown', e => this.down(e)); this.pitch.addEventListener('pointermove', e => this.move(e)); this.pitch.addEventListener('pointerup', e => this.up(e)); this.pitch.addEventListener('pointercancel', () => this.cancel());
   }
-  open(m) { this.m = m; const h = m.teams.findIndex(t => t.human); this.both = h < 0; this.team(this.both ? this.i ?? 0 : h); }
+  open(m) { this.m = m; const h = m.o.human; this.both = h < 0; this.team(this.both ? this.i ?? 0 : h); }
   team(i) {
     this.i = i; this.held = this.drag = null; const T = this.T = this.m.teams[i], t = T.d; this.load();
     this.q('.who').innerHTML = this.both ? `<div class="seg" role="radiogroup" aria-label="Team" style="--n:2;--i:${i}"><i></i>${this.m.teams.map((q, k) => `<button role="radio" data-club-i="${k}" aria-checked="${k === i}" tabindex="${k === i ? 0 : -1}">${esc(q.d.name)}</button>`).join('')}</div>` : '';
