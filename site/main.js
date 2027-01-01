@@ -1,7 +1,7 @@
 // The front page: a title screen with a short menu. Pointing at a game fills the screen with its photo; the leaderboards slide in beside it.
 import './style.css';
 import { drawBadge } from '../shared/badge.js';
-import { GAMES, boardOf, dailyId, dailyText, dayEnds, format, today } from '../shared/boards.js';
+import { GAMES, boardOf, dailyId, dailyText, dayEnds, format, today, ordinal } from '../shared/boards.js';
 import { currentUser, onUser, openAccount, setUser } from './account.js';
 import { api } from './api.js';
 import { unwatch, watch } from './live.js';
@@ -174,31 +174,23 @@ async function mine(id) {
 }
 
 const split = (board, score) => { const [n, unit = ''] = format(board, score).split(' '); return { n, unit }; };
+const medal = (rank) => `<svg class="medal m${rank}" viewBox="0 0 32 40" role="img" aria-label="${ordinal(rank)}"><path class="band" d="M5 0h8l6 15h-8z"/><path class="tail" d="M19 0h8l-6 15h-8z"/><circle cx="16" cy="25.5" r="13"/><text x="16" y="31.5" text-anchor="middle">${rank}</text></svg>`;
 function paint() {
-  const id = idOf(), board = boardOf(id), now = data.get(id), list = $('.board ol'), top = $('.first'), note = $('.note'), user = currentUser();
+  const id = idOf(), board = boardOf(id), now = data.get(id), list = $('.board ol'), top = $('.empty'), note = $('.note'), user = currentUser();
   const same = list.dataset.board === id, before = new Map(same ? [...list.children].map((li) => [li.dataset.tag, { y: li.offsetTop, score: li.dataset.score }]) : []);
   $('.standings').setAttribute('aria-busy', !now);
-  const [first, ...rest] = now?.top || [];
-
-  if (!now) top.innerHTML = '<span class="wait" style="height:3.4rem;width:34%"></span><span class="wait" style="height:2.3rem;width:46%;margin-top:.8rem"></span>';
+  const rows = (now?.top || []).map((r, i) => ({ ...r, rank: i + 1 }));
+  if (!now) top.innerHTML = '<span class="wait"></span>'.repeat(5);
   else if (now.lost) top.innerHTML = '<div class="none"><b>The boards can’t be reached. They’ll come back by themselves.</b></div>';
-  else if (!first) top.innerHTML = `<div class="none"><i>1st</i><b>${board.date ? 'Nobody has played today’s challenge yet. Other games don’t count here, so press the button below to play it.' : 'Nobody is on this board yet. One score puts you first.'}</b></div>`;
-  else {
-    const { n, unit } = split(board, first.score), key = `${first.tag} ${first.score}`, changed = same && top.dataset.key !== key;
-    if (!same || changed || top.dataset.look !== first.badge + first.name + user?.tag) {
-      top.innerHTML = `<p class="num"><span>${n}</span>${unit && `<small>${unit}</small>`}</p><p class="by">${drawBadge(first.badge)}<span>${escape(first.name)}</span>${first.tag === user?.tag ? '<b class="you">You</b>' : ''}</p>`;
-      if (changed && !calm.matches) for (const x of top.querySelectorAll('.num span, .by')) x.animate([{ transform: 'translateY(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,.9,.2,1)' });
-    }
-    top.dataset.key = key; top.dataset.look = first.badge + first.name + user?.tag;
-  }
-  if (!first) delete top.dataset.key;
+  else if (!rows.length) top.innerHTML = `<div class="none">${medal(1)}<b>${board.date ? 'Nobody has played today’s challenge yet. Other games don’t count here, so press the button below to play it.' : 'Nobody is on this board yet. One score puts you first.'}</b></div>`;
+  else top.replaceChildren();
 
-  const rows = rest.map((r, i) => ({ ...r, rank: i + 2 }));
   if (now?.mine && user && !now.top.some((r) => r.tag === user.tag)) rows.push({ rank: now.mine.rank, score: now.mine.score, tag: user.tag, name: user.name, badge: user.badge, apart: true });
   list.replaceChildren(...rows.map((r) => {
-    const { n } = split(board, r.score), li = el(`<li><span class="rank">${r.rank}</span>${drawBadge(r.badge)}<span class="name">${escape(r.name)}</span><span class="score" aria-label="${format(board, r.score)}">${n}</span></li>`);
+    const { n, unit } = split(board, r.score), you = r.tag === user?.tag;
+    const li = el(`<li><span class="rank">${r.rank <= 3 ? medal(r.rank) : r.rank}</span>${drawBadge(r.badge)}<div class="bar"><span class="name">${escape(r.name)}</span>${you ? '<b class="you">You</b>' : ''}<span class="score">${n}${unit && ` <small>${unit}</small>`}</span></div></li>`);
     li.dataset.tag = r.tag; li.dataset.score = r.score;
-    li.classList.toggle('me', r.tag === user?.tag); li.classList.toggle('apart', Boolean(r.apart));
+    li.classList.toggle('me', you); li.classList.toggle('apart', Boolean(r.apart));
     return li;
   }));
   if (now) list.dataset.board = id; else delete list.dataset.board;

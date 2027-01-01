@@ -44,20 +44,21 @@ html:has(.hub) { background: #0c081a; }
 .tabs { display: flex; flex-wrap: wrap; gap: 1px; margin: .7rem -8px 0; }
 .tabs button { min-height: 2.5rem; padding: 0 .44rem; border: 0; border-radius: 99px; background: none; font-weight: 650; cursor: pointer; transition: background .15s, color .15s; } .tabs button:hover { background: color-mix(in srgb, var(--ink) 13%, transparent); } .tabs button[aria-selected=true] { background: var(--ink); color: var(--own); }
 .standings { display: flex; flex-direction: column; min-height: 0; margin: 0 -.6rem; padding: 0 .6rem; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 40%, transparent) transparent; border-radius: 10px; } .standings:focus-visible { outline-offset: -3px; }
-.first { flex: none; padding: 1rem 0 1rem; }
-.first .num { display: flex; align-items: baseline; gap: .5rem; overflow: hidden; font: 900 4.2rem/.8 var(--figures); letter-spacing: -.025em; font-variant-numeric: tabular-nums lining-nums; padding-top: .04em; } .first .num small { font: 700 1.15rem/1 'Sofia Sans Variable', sans-serif; letter-spacing: -.01em; }
-.first .by { display: flex; align-items: center; gap: .6rem; margin-top: .8rem; font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; min-width: 0; } .first .by span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: .1em; } .first .by .badge { width: 2.3rem; height: 2.3rem; } .first .you { flex: none; padding: .22em .6em; border-radius: 99px; background: var(--ink); color: var(--own); font-size: .85rem; letter-spacing: 0; }
-.board ol { list-style: none; margin: 0; padding: 0; }
-.board li { display: grid; grid-template-columns: 1.7rem auto minmax(0, 1fr) auto; gap: .7rem; align-items: center; min-height: 2.5rem; padding: 0 .6rem; margin: 0 -.6rem; border-radius: 11px; font-variant-numeric: tabular-nums; position: relative; } .board li + li:not(.me, .me + li)::before { content: ''; position: absolute; inset: 0 .6rem auto; height: 1px; background: color-mix(in srgb, var(--ink) 22%, transparent); }
-.board li .badge { width: 1.6rem; height: 1.6rem; } .rank { font-weight: 550; } .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; } .score { font: 800 1.2rem/1 var(--figures); }
-.board li.me { background: var(--ink); color: var(--own); } .board li.apart { margin-top: .7rem; }
-.fresh { animation: fresh 1.5s; } @keyframes fresh { 0%, 40% { background: var(--paper); color: var(--ink); } }
+.empty { flex: none; } .empty .wait { height: 2.8rem; margin-top: .45rem; border-radius: 12px; }
+.board ol { display: grid; gap: .45rem; list-style: none; margin: 0; padding: .9rem 0 .4rem; } .board ol:empty { display: none; }
+.board li { display: grid; grid-template-columns: 2rem auto minmax(0, 1fr); gap: .6rem; align-items: center; font-variant-numeric: tabular-nums; }
+.rank { display: grid; place-items: center; font: 800 1.2rem/1 var(--figures); } .board li .badge { width: 2.6rem; height: 2.6rem; }
+.bar { display: flex; align-items: center; gap: .6rem; min-width: 0; min-height: 2.6rem; padding: 0 1rem; border-radius: 12px; background: var(--ink); color: var(--paper); }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .score { margin-left: auto; flex: none; color: var(--own); font: 800 1.2rem/1 var(--figures); } .score small { font: 600 .9rem/1 'Sofia Sans Variable', sans-serif; }
+.board li.me .bar { background: var(--paper); color: var(--ink); } .board li.me .score { color: inherit; } .you { flex: none; padding: .2em .6em; border-radius: 99px; background: var(--ink); color: var(--paper); font-size: .8rem; } .board li.apart { margin-top: .6rem; }
+.medal { width: 1.9rem; display: block; } .medal .band { fill: #2f57c9; } .medal .tail { fill: #e0484f; } .medal circle { stroke: var(--ink); stroke-width: 2.5; } .medal text { fill: var(--ink); font: 900 17px/1 var(--figures); } .m1 circle { fill: #ffd34d; } .m2 circle { fill: #dfe4ec; } .m3 circle { fill: #d98a4b; }
+.fresh .bar { animation: fresh 1.5s; } @keyframes fresh { 0%, 40% { background: var(--paper); color: var(--ink); } }
 .note { padding: .7rem 0; font-weight: 550; } .note:empty { display: none; }
-.none { display: grid; gap: .9rem; padding: 1.6rem 0; } .none i { width: 4rem; height: 4rem; border: 3px dashed var(--ink); border-radius: 50%; display: grid; place-items: center; font: 900 1.9rem/1 var(--figures); font-style: normal; } .none b { font-size: 1.15rem; font-weight: 750; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
+.none { display: grid; gap: .9rem; padding: 1.6rem 0; } .none .medal { width: 3.4rem; } .none b { font-size: 1.15rem; font-weight: 750; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
 .wait { display: block; border-radius: 10px; background: color-mix(in srgb, var(--ink) 13%, transparent); animation: wait 1s infinite alternate; } @keyframes wait { to { opacity: .4; } }
 .foot { display: grid; gap: .7rem; padding-top: .8rem; } .foot p { font-weight: 500; line-height: 1.35; text-wrap: pretty; } .foot .btn { min-height: 3.2rem; } .foot .btn:not([hidden]) { color: var(--own); }
 
-@media (max-height: 760px) { .board .first { padding: .7rem 0; } .first .by { margin-top: .6rem; } .board li { min-height: 2.35rem; } }
+@media (max-height: 760px) { .board ol { gap: .35rem; padding-top: .6rem; } .bar { min-height: 2.3rem; } .board li .badge { width: 2.3rem; height: 2.3rem; } }
 
 /* ---------- Upright screens: the photo above, the name and the list under your thumb ---------- */
 @media (max-aspect-ratio: 4/5) {

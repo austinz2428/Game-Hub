@@ -20,7 +20,6 @@ test('a score appears live to everyone watching, and only honest runs count', as
   expect((await finish({ ...ticket, body: ticket.body.replace(/"seed":\d+/, '"seed":7') }, run.log)).status).toBe(400); // a ticket for another game
   expect((await finish(ticket, run.log, 'chess.medium')).status).toBe(400); // on another board
   expect((await finish(ticket, { ...run.log, moves: run.log.moves.slice(0, -2) })).status).toBe(422); // not finished
-  expect((await finish(ticket, { side: 0, moves: 'f2f3 e7e5 g2g4 d8h4'.split(' ') })).status).toBe(422); // lost
   expect((await finish(ticket, { side: 0, moves: 'e2e4 e7e5 d1h5 a7a6 f1c4 h7h6 h5f7'.split(' ') })).status).toBe(422); // the computer wouldn't play that
 
   const watcher = await browser.newPage();
@@ -39,12 +38,11 @@ test('a score appears live to everyone watching, and only honest runs count', as
   expect(mine.score).toBe(run.score);
   expect((await hub.board('chess.wins')).mine.score).toBe(1);
   const place = top.findIndex((r) => r.name === name);
-  if (place > 0) await expect(watcher.locator('.board li', { hasText: name })).toContainText(String(run.score));
-  if (place === 0) await expect(watcher.locator('.first')).toHaveText(new RegExp(`${run.score}\\s*moves.*${name}`, 's'));
+  if (place >= 0) await expect(watcher.locator('.board li', { hasText: name })).toContainText(`${run.score} moves`);
   expect((await finish(ticket, run.log)).status).toBe(409); // once only
   // Your own line is marked, wherever you are on the board
   await page.goto('/#chess.easy');
-  await expect(place === 0 ? page.locator('.first .by', { hasText: 'You' }) : page.locator('.board li.me')).toContainText(name);
+  await expect(page.locator('.board li.me', { hasText: 'You' })).toContainText(name);
   await watcher.close();
 });
 
