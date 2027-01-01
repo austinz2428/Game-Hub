@@ -17,11 +17,20 @@ The front page is a title screen: the logo, a short list, and a full-screen phot
 - **Overhead**: big-wave surfing
 - **Matchday**: soccer under floodlights, with clubs, national teams and a cup
 
+Ordinary play gets you on the leaderboards. Every game has a daily challenge, boards for its best single results, and two that any run can count for:
+
+| Game | From ordinary play | Best results |
+| --- | --- | --- |
+| Pool Hall | Wins against the computer, most balls potted in one turn | Fewest shots at 8, 9 and 10 ball, most points at snooker, played alone |
+| Across the board | Wins, pieces taken in all your games | Fewest moves to beat each level |
+| Overhead | Scores of all your waves added up, longest ride | Best wave at each spot |
+| Matchday | Wins, goals in all your matches | Biggest win at each level |
+
 ![A game of chess in progress against Duska, a night moth, at a table in a library](assets/chess.jpg)
 
 ![A soccer match in Matchday: a striker takes the ball past the goalkeeper, seen in the replay of the goal](assets/matchday.jpg)
 
-![Today's leaderboard for Matchday, with made-up players](assets/leaderboards.jpg)
+![The Wins leaderboard for Matchday, with made-up players](assets/leaderboards.jpg)
 
 ## Play it here
 
@@ -44,7 +53,7 @@ A Cloudflare Worker answers `/api`. Everything else is plain files.
 
 Accounts, saved progress and scores are in a D1 database. Every leaderboard has its own Durable Object, which hands out runs, checks them, and sends new standings to everyone looking at the board.
 
-A browser never sends a score. It gets a signed ticket that says which rack, game, wave or match to play, and sends back what the player did. The server plays that again and works out the score itself. A ticket counts once, and a run has to have taken as long as it would in real life. This stops made-up scores, but not somebody who lets a chess engine or a bot play for them.
+A browser never sends a score. It gets a signed ticket that says which rack, game, wave or match to play, and sends back what the player did. The server plays that again and works out the score itself. At pool and chess it also works out whether the computer opponent would really have played that way, so nobody can send in a game that was thrown. A ticket counts once, and a run has to have taken as long as it would in real life. This stops made-up scores, but not somebody who lets a chess engine or a bot play for them.
 
 The replay only works if every browser and the server get exactly the same numbers, so the game rules use the maths in `shared/fix.js` instead of `Math.sin` and the like.
 
@@ -56,11 +65,11 @@ Where the hub can send email, as it seems to on your own computer, an account st
 
 On `/account/` players change their name, badge and password, add passkeys, sign out other devices, hide from the leaderboards, clear a game, download their data and delete the account. Changes to the way in ask for proof if the last sign-in was more than 15 minutes ago.
 
-- A win over the hard chess computer takes seconds to check, so `referee.js` checks each doubtful move in a Durable Object of its own.
+- Checking the computer's shots at pool, or the hard computer's moves at chess, can take seconds, so `referee.js` splits the work over Durable Objects of its own.
 - Passwords are stored as scrypt hashes. A Durable Object (`keeper.js`) works them out, because that takes more processor time than one request may use on Workers Free.
 - Sessions, emailed codes and backup codes are stored only as hashes.
 - Asking for a code gives the same answer whether or not the address has an account. Usernames can't be hidden that way, because picking one has to say if it is taken.
-- Two emails are up to the player: losing first place, at most once a day for each board, and yesterday's challenge results, sent at 00:05 UTC. Emails about the safety of the account always go out.
+- Two emails are up to the player: losing first place, at most once a day for each board and once for each run, and yesterday's challenge results, sent at 00:05 UTC. Emails about the safety of the account always go out.
 
 ## Tests
 

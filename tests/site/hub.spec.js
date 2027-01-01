@@ -31,11 +31,13 @@ test('a score appears live to everyone watching, and only honest runs count', as
   if (run.log.moves.length * 0.3 > (Date.now() - JSON.parse(ticket.body).issued) / 1000 + 4) expect(early.status).toBe(422); // too fast to be real
   if (early.status !== 200) {
     await page.waitForTimeout(Math.max(0, run.log.moves.length * 300 - (Date.now() - JSON.parse(ticket.body).issued)));
-    const done = await finish(ticket, run.log);
-    expect(done).toMatchObject({ status: 200, body: { score: run.score, improved: true } });
+    const twice = await Promise.all([finish(ticket, run.log), finish(ticket, run.log)]); // sent twice at once, it counts once
+    expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(twice.find((r) => r.status === 200).body.boards.map((b) => [b.board, b.improved])).toEqual([['chess.easy', true], ['chess.wins', true], ['chess.captures', true]]);
   }
   const { mine, top } = await hub.board('chess.easy');
   expect(mine.score).toBe(run.score);
+  expect((await hub.board('chess.wins')).mine.score).toBe(1);
   const place = top.findIndex((r) => r.name === name);
   if (place > 0) await expect(watcher.locator('.board li', { hasText: name })).toContainText(String(run.score));
   if (place === 0) await expect(watcher.locator('.first')).toHaveText(new RegExp(`${run.score}\\s*moves.*${name}`, 's'));
@@ -53,6 +55,7 @@ test('the boards refuse people who are signed out and requests from other sites'
   expect((await hub.send('POST', 'finish/pool.nine', { ticket, log: {} })).status).toBe(401);
   expect((await hub.send('PUT', 'save/pool', { data: {} })).status).toBe(401);
   expect((await hub.send('GET', 'board/pool.nonsense')).status).toBe(404);
+  expect((await hub.send('POST', 'run/pool.run')).status).toBe(404); // it only takes what other runs bring
   expect((await request.post('/api/run/pool.nine', { headers: { Origin: 'https://example.com' } })).status()).toBe(403);
 });
 
@@ -133,6 +136,9 @@ test('the menu and the leaderboards work from the keyboard', async ({ page }) =>
   await expect(page.getByRole('link', { name: 'Play today’s challenge' })).toHaveAttribute('href', '/play/chess/?daily');
   await tab('Today').focus();
   await page.keyboard.press('ArrowRight');
+  await expect(tab('Wins')).toBeFocused();
+  await expect(page.getByText('Beat the computer as often as you can. Any level. Games where you use Undo don’t count.')).toBeVisible();
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
   await expect(tab('Easy')).toBeFocused();
   await expect(tab('Easy')).toHaveAttribute('aria-selected', 'true');
   await expect(page).toHaveURL(/#chess\.easy$/);

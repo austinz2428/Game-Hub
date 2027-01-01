@@ -9,7 +9,10 @@ for (const board of ['waves.kaimana', 'waves.reef', 'waves.outer', 'daily.2026-1
     for (const [seed, dt] of [[1, 1 / 60], [2, 1 / 144], [3, 1 / 31], [4, 1 / 240]]) {
       const setup = setupFor(board, seed), run = rideWave(setup, seed % 2 ? 'mixed' : 'tube', dt);
       assert(run.rode);
-      assert.equal(replay('waves', setup, run.log).score, run.score);
+      const { score, also } = replay('waves', setup, run.log);
+      assert.equal(score, run.score);
+      assert.equal(also.total, run.score);
+      assert(also.longest > 0 && also.longest < 900);
     }
   });
 }

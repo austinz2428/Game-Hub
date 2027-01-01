@@ -52,56 +52,60 @@ export class Board extends DurableObject {
     return run;
   }
 
-  async #use(run) {
-    this.sql.exec('INSERT OR IGNORE INTO used (id, until) VALUES (?, ?)', run.id, run.issued + TICKET);
-    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + TICKET + HOUR);
+  /** Counts a ticket as used, before anything has to be waited for: the same run sent twice at once must not count twice. */
+  #use(run) {
+    if (!this.sql.exec('INSERT OR IGNORE INTO used (id, until) VALUES (?, ?)', run.id, run.issued + TICKET).rowsWritten) throw new Refusal(409, 'This run has already been counted.');
   }
 
-  /** Asks a referee about each doubtful move. The run counts as used meanwhile, so it can't be sent in many times at once. */
-  async #settle(run, setup, doubts) {
-    await this.#use(run);
-    let fair;
-    try {
-      fair = await Promise.all(doubts.map((moves) => this.env.REFEREES.get(this.env.REFEREES.newUniqueId()).agrees(setup, moves)));
-    } catch (e) {
-      this.sql.exec('DELETE FROM used WHERE id = ?', run.id); // not the player's fault: they can send it again
-      throw e;
-    }
+  /** Asks a referee about each doubt. */
+  async #settle(game, setup, log, doubts) {
+    const fair = await Promise.all(doubts.map((doubt) => this.env.REFEREES.get(this.env.REFEREES.newUniqueId()).agrees(game, setup, log, doubt)));
     if (!fair.every(Boolean)) throw new Impossible(NOT_THEIRS);
   }
 
-  /** Checks a finished run and puts it on the board. raw is what the browser sent: { ticket, log }. */
+  /** Checks a finished run and puts what it brought on the boards. raw is what the browser sent: { ticket, log }. */
   async finish(id, userId, raw) {
     try {
       const now = Date.now();
       let sent;
       try { sent = JSON.parse(raw); } catch { throw new Refusal(400, 'The run couldn’t be read.'); }
-      const run = await this.#open(sent.ticket ?? {}, id, now), board = boardOf(id);
+      const run = await this.#open(sent.ticket ?? {}, id, now), { game } = boardOf(id);
       const setup = setupFor(id, run.seed);
-      let result;
+      let scores;
       try {
-        result = replay(board.game, setup, sent.log, true);
-        if (result.time > (now - run.issued) / 1000 + 3) throw new Impossible('faster than it can be played');
-        if (result.doubts) await this.#settle(run, setup, result.doubts);
+        const { score, time, also, doubts } = replay(game, setup, sent.log, true);
+        if (time > (now - run.issued) / 1000 + 3) throw new Impossible('faster than it can be played');
+        this.#use(run);
+        if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(now + TICKET + HOUR);
+        if (doubts?.length) await this.#settle(game, setup, sent.log, doubts);
+        scores = Object.entries(also).filter(([, n]) => n > 0).map(([name, n]) => [`${game}.${name}`, n]);
+        if (score !== undefined) scores.unshift([id, score]);
       } catch (e) {
-        if (!(e instanceof Impossible)) throw e;
+        if (e instanceof Refusal) throw e;
+        if (!(e instanceof Impossible)) { this.#unuse(run); throw e; }
         console.warn('Refused a run', { board: id, why: e.message });
-        throw new Refusal(422, 'This run didn’t check out, so it isn’t on the board.');
+        throw new Refusal(422, 'This run didn’t check out, so it isn’t on the boards.');
       }
-      const was = await leaderOf(this.env.DB, id), improved = await record(this.env.DB, id, userId, result.score, now);
-      await this.#use(run);
-      if (improved) {
-        await this.changed(id);
-        if (was && was.id !== userId) this.ctx.waitUntil(beaten(this.env, id, was).catch((e) => console.error('A notice was not sent', e.message)));
+      const ids = scores.map(([b]) => b), was = await Promise.all(ids.map((b) => leaderOf(this.env.DB, b)));
+      let better;
+      try { better = await record(this.env.DB, userId, scores, now); } catch (e) { this.#unuse(run); throw e; }
+      const news = ids.filter((_, i) => better[i]);
+      this.ctx.waitUntil(Promise.all(news.map((b) => (b === id ? this.changed(b) : this.env.BOARDS.getByName(b).changed(b)))).catch((e) => console.error('A board was not refreshed', e.message)));
+      const told = new Set([userId]); // one run can take several first places from somebody, but that is one email
+      for (const [i, b] of ids.entries()) {
+        if (!better[i] || !was[i] || told.has(was[i].id) || (await leaderOf(this.env.DB, b))?.id !== userId) continue;
+        told.add(was[i].id);
+        this.ctx.waitUntil(beaten(this.env, b, was[i]).catch((e) => console.error('A notice was not sent', e.message)));
       }
-      const mine = await standingOf(this.env.DB, id, userId);
-      if (!mine) throw new Refusal(401, 'Sign in first.');
-      return { score: result.score, improved, best: mine.score, rank: mine.rank };
+      const boards = await Promise.all(scores.map(async ([b, score], i) => ({ board: b, got: score, improved: better[i], ...await standingOf(this.env.DB, b, userId) })));
+      if (boards.some((b) => !b.rank)) throw new Refusal(401, 'Sign in first.');
+      return { boards };
     } catch (e) {
       if (e instanceof Refusal) return { error: e.message, status: e.status };
       throw e;
     }
   }
+  #unuse(run) { this.sql.exec('DELETE FROM used WHERE id = ?', run.id); } // it wasn't the player's fault: they can send it again
 
   async alarm() {
     this.sql.exec('DELETE FROM used WHERE until < ?', Date.now());

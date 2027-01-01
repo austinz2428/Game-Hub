@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { webkit } from '@playwright/test';
 import { format, boardOf } from '../shared/boards.js';
-import { replay } from '../shared/replay.js';
+import { replay, settle } from '../shared/replay.js';
 import { playChess, playMatch, playPool, rideWave } from './site/hub.js';
 
 const url = process.env.HUB || 'http://localhost:4200', FIREFOX = 'C:/Program Files/Mozilla Firefox/firefox.exe';
@@ -17,6 +17,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PLAN = {
   pool: { path: '/play/pool/?board=pool.nine', start: '#go', ready: 'window.game?.phase === "menu"', begun: 'game.phase === "aim"', play: playPool },
+  rack: { path: '/play/pool/?board=pool.wins', start: '#go', ready: 'window.game?.phase === "menu"', begun: 'game.phase === "aim"', play: playPool },
   chess: { path: '/play/chess/?board=chess.easy', start: '#today', ready: 'document.body.classList.contains("ready")', begun: 'dev.game.phase === "play"', play: playChess },
   waves: { path: '/play/waves/?board=waves.kaimana', start: '#heat', ready: 'window.game?.state === "menu"', begun: 'game.state === "ride"', play: rideWave },
   football: { path: '/play/football/?board=football.amateur', start: '#menu [data-do=start]', ready: 'window.game?.mode === "menu"', begun: 'window.game.run', play: playMatch },
@@ -32,8 +33,16 @@ async function check(browser, game, visit, evaluate) {
     await evaluate(typeof plan.play === 'string' ? `${plan.play}.then(() => 1)` : `(${plan.play})(true).then(() => 1)`);
     await wait(1500);
     const last = JSON.parse(await evaluate('JSON.stringify(window.lastRun || null)'));
-    if (!last) continue; // lost, which doesn't count
-    const board = boardOf(last.board), { score } = replay(board.game, last.setup, last.log);
+    if (!last) continue;
+    const board = boardOf(last.board), { score, also, doubts } = replay(board.game, last.setup, last.log, game === 'rack');
+    if (game === 'rack') { // against the computer: the server has to find the same shots for it
+      const won = await evaluate('document.getElementById("overT").textContent === "You win"'), same = Boolean(also.wins) === won && doubts.every((d) => settle('pool', last.setup, last.log, d));
+      console.log(`${same ? 'ok    ' : 'WRONG '} ${browser} rack against the computer: ${doubts.flat().length} of its shots worked out again`);
+      if (!same) process.exitCode = 1;
+      if (doubts.flat().length < 3) continue;
+      return;
+    }
+    if (score === undefined) continue; // lost, which this board doesn't count
     const shown = await evaluate({ pool: 'String(game.s.shots)', chess: 'document.getElementById("resultWhy").textContent.match(/\\d+/)[0]', waves: 'document.getElementById("s-said").textContent.split(" ")[1]', football: '((t, s) => `${t[s].score}–${t[1 - s].score}`)(game.M.teams, game.M.o.human)' }[game]);
     const same = shown === format(board, score).split(' ')[0];
     console.log(`${same ? 'ok    ' : 'WRONG '} ${browser} ${game}: shows ${shown}, replayed ${format(board, score)}`);

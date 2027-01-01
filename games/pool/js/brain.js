@@ -16,7 +16,8 @@
     { id: 'vera', name: 'Vera', face: 8, about: 'Hard. Rarely misses and always leaves the next shot.', noise: 0.06, tries: 14, position: 1, pace: [1, 1.7, 2.6], caution: 20 },
   ];
   const player = (id) => PLAYERS.find((p) => p.id === id) || PLAYERS[2];
-  const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  // The rival you picked, and whoever sits beside them in a three-player game.
+  const seats = (id) => { const i = PLAYERS.findIndex((p) => p.id === id); return [PLAYERS[i], PLAYERS[i ? i - 1 : 1]]; };
 
   function clear(balls, ax, ay, bx, by, skip) {
     const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
@@ -75,7 +76,7 @@
     return shot;
   }
 
-  function score(state, before, shot, level) {
+  function score(state, before, shot, level, random) {
     const { balls, rec } = P.simulate(before, shot);
     // Under called pockets, a lucky find is played by calling the pocket it goes in.
     if (shot.call === undefined && rec.pots.length) shot.call = rec.potAt[rec.pots[0]];
@@ -84,7 +85,7 @@
     if (v.winner !== null) return v.winner === state.turn ? 1000 : -1000;
     const gained = v.gain.reduce((t, g, p) => t + (p === state.turn ? g : -g), 0);
     if (v.foul) return -200 + Math.min(0, gained) * 5;
-    Rules.restore(balls, v);
+    Rules.restore(balls, v, random);
     const next = Rules.advance(state, v, balls);
     const best = pots(balls, next)[0];
     const ease = best ? best.ease : 0;
@@ -101,9 +102,11 @@
   }
 
   // Generator: yields between simulations so the page stays smooth, returns the shot to play.
-  // Once hurry() is true it settles for the best shot found so far.
-  function* plan(state, balls, id, hurry = () => false) {
+  // Once hurry() is true it settles for the best shot found so far. The same random numbers give the same shot, which is
+  // how the server knows that a shot really was the computer's.
+  function* plan(state, balls, id, { hurry = () => false, random = Math.random } = {}) {
     const level = player(id), hand = state.hand;
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
     const wobble = (shot, k = 1) => ({
       ...shot,
       angle: shot.angle + gauss() * level.noise * k * Math.PI / 180,
@@ -111,7 +114,7 @@
     });
 
     if (state.isBreak && state.game.smash) {
-      const pos = { x: 235, y: 250 + (Math.random() - 0.5) * 120 };
+      const pos = { x: 235, y: 250 + (random() - 0.5) * 120 };
       const apex = balls.filter((b) => b.n).reduce((a, b) => (a.x < b.x ? a : b));
       return wobble({ pos, angle: Math.atan2(apex.y - pos.y, apex.x - pos.x), speed: P.VMAX * 0.97, side: 0, lift: 0 }, 0.5);
     }
@@ -146,7 +149,7 @@
       for (const speed of level.pace.map((k) => need * k)) {
         for (const lift of lifts) {
           const shot = compensate(balls, o.line, { call: o.line.k, pos: o.pos, angle: o.angle, speed: Math.min(speed, P.VMAX * 0.9), side: 0, lift });
-          ranked.push({ shot, s: score(state, balls, shot, level) });
+          ranked.push({ shot, s: score(state, balls, shot, level, random) });
           yield;
         }
       }
@@ -157,7 +160,7 @@
     let best = null;
     for (const r of ranked.slice(0, 5)) {
       let sum = r.s;
-      for (let i = 0; i < 4; i++) { sum += score(state, balls, wobble(r.shot), level); yield; }
+      for (let i = 0; i < 4; i++) { sum += score(state, balls, wobble(r.shot), level, random); yield; }
       if (!best || sum / 5 > best.s) best = { shot: r.shot, s: sum / 5 };
     }
 
@@ -172,12 +175,12 @@
         const a = Math.atan2(b.y - from.y, b.x - from.x), w = Math.asin(Math.min(1, 2 * R / Math.hypot(b.y - from.y, b.x - from.x)));
         for (const k of [-0.8, -0.4, 0, 0.4, 0.8]) angles.push(a + w * k);
       }
-      for (let i = 0; i < 60; i++) angles.push(i / 60 * Math.PI * 2 + Math.random() * 0.1);
+      for (let i = 0; i < 60; i++) angles.push(i / 60 * Math.PI * 2 + random() * 0.1);
       for (const angle of angles) {
         if (best && hurry()) break;
         for (const speed of [750, 1500]) {
           const shot = { pos, angle, speed, side: 0, lift: 0 };
-          const s = score(state, balls, shot, level);
+          const s = score(state, balls, shot, level, random);
           if (!best || s > best.s) best = { shot, s };
           yield;
         }
@@ -187,5 +190,5 @@
     return wobble(best.shot);
   }
 
-  globalThis.Brain = { plan, player, PLAYERS };
+  globalThis.Brain = { plan, player, seats, PLAYERS };
 })();

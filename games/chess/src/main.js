@@ -6,7 +6,7 @@ import { buildWorld, BOARD_Y } from './world.js';
 import { SQ, HEIGHT } from './pieces.js';
 import { Game, F, R, SIDES, name } from './game.js';
 import { think, uci } from './engine.js';
-import { dailyText } from '../../../shared/boards.js';
+import { LEVELS, dailyText } from '../../../shared/boards.js';
 import { newSeed } from '../../../shared/random.js';
 import * as Hub from '../../../site/hub.js';
 import { vec as V, loadModels } from './avatar.js';
@@ -17,7 +17,7 @@ const $ = s => document.querySelector(s), calm = matchMedia('(prefers-reduced-mo
 await Hub.connect('chess');
 const read1 = k => { try { return JSON.parse(localStorage[k] || 'null'); } catch { return null; } };
 const keep = (k, v) => { const s = JSON.stringify(v); if (localStorage[k] !== s) { localStorage[k] = s; Hub.changed(); } };
-const cfg = { mode: 'cpu', me: 'cairn', level: 'easy', side: 'w', ...read1('atb') }; if (/^chess\./.test(Hub.wanted)) { cfg.mode = 'cpu'; cfg.level = Hub.wanted.slice(6); } if (!CAST[cfg.me]) cfg.me = 'cairn'; delete cfg.foe;
+const cfg = { mode: 'cpu', me: 'cairn', level: 'easy', side: 'w', ...read1('atb') }; if (/^chess\./.test(Hub.wanted)) { cfg.mode = 'cpu'; if (LEVELS[Hub.wanted.slice(6)]) cfg.level = Hub.wanted.slice(6); } if (!CAST[cfg.me]) cfg.me = 'cairn'; delete cfg.foe;
 const foe = () => cfg.me === 'cairn' ? 'duska' : 'cairn'; // two characters, so the other one always sits opposite
 await Promise.all(['600 40px "Gabarito Variable"', '400 40px Kalam'].map(f => document.fonts.load(f, 'Aa1'))).catch(() => {});
 
@@ -123,11 +123,11 @@ function promote(side) { return new Promise(res => { const d = $('#promo'); d.re
 function showResult(r) {
   if (menuOpen) return; const cpu = game.control.indexOf('cpu') >= 0 && game.control.includes('human'), w = r.winner; $('#resultTitle').textContent = w < 0 ? 'Draw' : cpu ? (game.human(w) ? 'You win' : `${game.av[w].def.name} wins`) : `${game.av[w].def.name} wins`;
   const won = cpu && w >= 0 && game.human(w), n = won ? game.sans.filter((_, i) => i >= game.base && i % 2 === w).length : Math.ceil(game.sans.length / 2); $('#resultWhy').textContent = `${r.why}, ${n} ${n === 1 ? 'move' : 'moves'}`; $('#result').hidden = false; $('#again').focus({ preventScroll: true }); $('#live').textContent = $('#resultTitle').textContent + '. ' + r.why;
-  if (now.sent) return; now.sent = true; const line = $('#hub'); line.hidden = !won || !now.run; if (line.hidden) return;
-  if (now.undone) line.textContent = 'You used Undo, so this game isn’t on the board.'; else Hub.report(line, now.run, { side: w, moves: game.moves() });
+  if (now.sent) return; now.sent = true; const line = $('#hub'); line.hidden = !now.run; if (line.hidden) return;
+  if (now.undone) line.textContent = 'You used Undo, so this game isn’t on the leaderboards.'; else Hub.report(line, now.run, { side: now.you, moves: game.moves() });
 }
 function undo() {
-  if (!game.canUndo()) return; if (now.run?.ticket && !now.undone && !now.warned && Hub.currentUser()) { now.warned = true; say('Press Undo again to take it back. This game then won’t count for the board.', 5000); return; }
+  if (!game.canUndo()) return; if (now.run?.ticket && !now.undone && !now.warned && Hub.currentUser()) { now.warned = true; say('Press Undo again to take it back. This game then won’t count for the leaderboards.', 5000); return; }
   const n = game.hist.length; $('#result').hidden = true; game.undo(); if (game.hist.length < n) { now.undone = true; now.sent = false; remember(); }
 }
 function emote(k) { unlock(); const s = now?.mode === 'watch' ? 0 : seat; game.emote(s, k); }

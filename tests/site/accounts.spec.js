@@ -296,7 +296,7 @@ test('players hear about lost first places and yesterday’s results, until they
   await page.goto('/play/waves/?daily');
   await page.waitForFunction(() => window.game?.state === 'ride', null, { timeout: 40000 });
   const score = (await hub.wave()).replace('Score ', '');
-  await expect(page.locator('#s-hub')).toHaveText(`${score} puts you 1st on today’s challenge. See the board`, { timeout: 15000 });
+  await expect(page.locator('#s-hub')).toHaveText(new RegExp(`^You’re 1st in today’s challenge with ${score}, .*See the board$`), { timeout: 15000 });
   await expect.poll(async () => (await mailTo(page, email))[0]?.subject).toBe('Kai took your first place');
   const lost = (await mailTo(page, email))[0].body;
   expect(lost).toContain(`They have ${score}. Your best is 0.01.`);

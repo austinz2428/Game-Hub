@@ -135,7 +135,7 @@ export const todays = (name) => dailyId(name);
 /** Sends a finished run in and writes what came of it into el. */
 export async function report(el, run, log) {
   if (DEV) window.lastRun = { board: run.board, setup: run.setup, log };
-  const board = boardOf(run.board), where = board.date ? 'today’s challenge' : `the ${board.name} board`;
+  const own = boardOf(run.board);
   const say = (text, action, f) => {
     el.replaceChildren(text);
     if (action) {
@@ -146,12 +146,18 @@ export async function report(el, run, log) {
     }
     el.hidden = false;
   };
-  if (!run.ticket) return say(`The hub couldn’t be reached, so this isn’t on ${where}.`);
-  if (!currentUser()) return say('', `Sign in to put this on ${where}`, async () => { if (await signIn('Put your score on the board')) report(el, run, log); });
+  if (!run.ticket) return say(`The hub couldn’t be reached, so this isn’t on the leaderboards.`);
+  if (!currentUser()) return say('', 'Sign in to put this on the leaderboards', async () => { if (await signIn('Put your score on the board')) report(el, run, log); });
   say('Checking your score');
   try {
-    const { score, improved, best, rank } = await api('POST', `finish/${run.board}`, { ticket: run.ticket, log });
-    say(improved ? `${format(board, score)} puts you ${ordinal(rank)} on ${where}.` : `Your best on ${where} is still ${format(board, best)}, in ${ordinal(rank)} place.`, 'See the board', `/#${board.date ? `${board.game}.today` : board.id}`);
+    const { boards } = await api('POST', `finish/${run.board}`, { ticket: run.ticket, log });
+    const all = boards.map((b) => ({ ...boardOf(b.board), ...b })), news = all.filter((b) => b.improved), first = all[0]?.id === own.id ? all[0] : news[0] || own;
+    const said = news.map((b, i) => `${ordinal(b.rank)} ${b.date ? 'in today’s challenge' : i ? `on ${b.name}` : `on the ${b.name} board`} with ${format(b, b.score)}`);
+    const text = [
+      said.length ? `You’re ${said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]}.` : first.improved === undefined ? 'Nothing new for the leaderboards this time.' : '',
+      first.improved === false && `Your best ${first.date ? 'today' : `on the ${first.name} board`} is still ${format(first, first.score)}, in ${ordinal(first.rank)} place.`,
+    ].filter(Boolean).join(' ');
+    say(text, 'See the board', `/#${first.date ? `${first.game}.today` : first.id}`);
   } catch (e) {
     if (e.status === 401) { setUser(null); return report(el, run, log); }
     if (e.status === 0 || e.status >= 500) say(e.message, 'Send it again', () => report(el, run, log)); else say(e.message);

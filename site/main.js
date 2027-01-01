@@ -155,7 +155,7 @@ function foot() {
   if (board.date) {
     const m = Math.max(1, Math.ceil((dayEnds(day) - Date.now()) / 60000)), h = Math.floor(m / 60);
     $('.asks').textContent = `${dailyText(on, day)} Ends in ${[h && `${h}\u00a0h`, (m % 60 || !h) && `${m % 60}\u00a0min`].filter(Boolean).join(' ')}.`;
-  } else $('.asks').textContent = `${board.asks}. ${GAMES[on].how}`;
+  } else $('.asks').textContent = `${board.asks}. ${board.how || GAMES[on].how}`;
   go.textContent = board.date ? 'Play today’s challenge' : 'Play for this board'; go.href = `${GAMES[on].path}${board.date ? '?daily' : `?board=${idOf()}`}`;
 }
 setInterval(() => {
@@ -180,13 +180,13 @@ function paint() {
   $('.standings').setAttribute('aria-busy', !now);
   const [first, ...rest] = now?.top || [];
 
-  if (!now) top.innerHTML = '<span class="wait" style="height:9rem;width:62%"></span><span class="wait" style="height:2.2rem;width:46%;margin-top:1rem"></span>';
+  if (!now) top.innerHTML = '<span class="wait" style="height:3.4rem;width:34%"></span><span class="wait" style="height:2.3rem;width:46%;margin-top:.8rem"></span>';
   else if (now.lost) top.innerHTML = '<div class="none"><b>The boards can’t be reached. They’ll come back by themselves.</b></div>';
-  else if (!first) top.innerHTML = '<div class="none"><i>1st</i><b>Nobody is on this board yet. One score puts you first.</b></div>';
+  else if (!first) top.innerHTML = `<div class="none"><i>1st</i><b>${board.date ? 'Nobody has played today’s challenge yet. Other games don’t count here, so press the button below to play it.' : 'Nobody is on this board yet. One score puts you first.'}</b></div>`;
   else {
     const { n, unit } = split(board, first.score), key = `${first.tag} ${first.score}`, changed = same && top.dataset.key !== key;
     if (!same || changed || top.dataset.look !== first.badge + first.name + user?.tag) {
-      top.innerHTML = `<p class="num${n.length > 3 ? ' long' : ''}"><span>${n}</span>${unit && `<small>${unit}</small>`}</p><p class="by">${drawBadge(first.badge)}<span>${escape(first.name)}</span>${first.tag === user?.tag ? '<b class="you">You</b>' : ''}</p>`;
+      top.innerHTML = `<p class="num"><span>${n}</span>${unit && `<small>${unit}</small>`}</p><p class="by">${drawBadge(first.badge)}<span>${escape(first.name)}</span>${first.tag === user?.tag ? '<b class="you">You</b>' : ''}</p>`;
       if (changed && !calm.matches) for (const x of top.querySelectorAll('.num span, .by')) x.animate([{ transform: 'translateY(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,.9,.2,1)' });
     }
     top.dataset.key = key; top.dataset.look = first.badge + first.name + user?.tag;

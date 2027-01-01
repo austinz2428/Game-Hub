@@ -1,4 +1,4 @@
-import { GAMES, boardOf, dailyId } from '../shared/boards.js';
+import { GAMES, boardOf, dailyId, starts } from '../shared/boards.js';
 import { door, security, wantBadge, wantName } from './accounts.js';
 import { Refusal } from './common.js';
 import { canMail } from './mail.js';
@@ -13,7 +13,7 @@ export { Referee } from './referee.js';
 
 // Everything under /api. All other addresses are plain files.
 
-const LARGEST_RUN = 900000;
+const LARGEST_RUN = 1900000;
 const LARGEST_SAVE = 65536;
 
 function reply({ cookie, ...body }, status = 200, headers = {}) {
@@ -107,6 +107,7 @@ async function route(request, env, ctx) {
   }
   if (does === 'POST run') {
     const { date } = wantBoard(item);
+    if (!starts(boardOf(item))) throw new Refusal(404, 'Runs don’t start on this board.');
     if (date && item !== dailyId(boardOf(item).game)) throw new Refusal(409, 'That challenge is over. Today’s is on the hub.');
     return reply(await env.BOARDS.getByName(item).ticket(item));
   }

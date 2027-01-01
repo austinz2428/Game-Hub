@@ -108,26 +108,26 @@ export const test = base.extend({
 });
 export { expect };
 
-/** Plays the rack on the table to its end with the computer's own eye for a shot, through the page's keys. */
+/** Plays the rack on the table to its end with the computer's own eye for a shot, through the page's keys. A computer opponent plays its own turns. */
 export async function playPool(hurry) {
   const { game: G, Brain, Physics, Rules } = window, began = performance.now(), rest = (ms) => new Promise((r) => setTimeout(r, ms));
   let least = 0;
   G.coach = null; document.getElementById('coach').hidden = true;
   while (G.phase !== 'over') {
-    if (G.phase === 'aim') {
-      const plan = Brain.plan(G.s, Physics.cloneBalls(G.balls), 'vera', () => false);
+    if (G.phase === 'aim' && !G.cpu) {
+      const plan = Brain.plan(G.s, Physics.cloneBalls(G.balls), 'vera');
       let r;
       do r = plan.next(); while (!r.done);
       const { pos, angle, speed, side = 0, lift = 0, call = null } = r.value;
       if (G.s.hand && pos && Physics.isFree(G.balls, pos.x, pos.y)) Object.assign(G.balls[0], Rules.clampHand(G.s.hand, pos.x, pos.y));
       Object.assign(G, { angle, power: Math.min(1, Physics.powerFor(speed)), spin: { x: side, y: lift }, call, placing: false });
-      if (!hurry && least > performance.now() - began) await rest(least - (performance.now() - began)); // no faster than a person at a real table
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
     }
     G.step(0.02); least += 20;
+    if (!hurry && least > performance.now() - began + 500) { G.paused = true; await rest(least - (performance.now() - began)); G.paused = false; } // no faster than a person at a real table, and the page doesn't play on meanwhile
     if (Math.random() < 0.01) await rest(0);
   }
-  return { shots: G.s.shots, points: G.s.pts[0], title: document.getElementById('overT').textContent };
+  return { won: G.s.solo ? null : document.getElementById('overT').textContent === 'You win', shots: G.s.shots, points: G.s.pts[0], title: document.getElementById('overT').textContent };
 }
 
 /** Plays the chess game on the table until somebody wins, a little better than the computer does. */

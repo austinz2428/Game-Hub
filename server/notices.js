@@ -22,7 +22,7 @@ export async function beaten(env, id, was) {
   const score = (place) => format(board, board.low ? place : -place);
   await note(env, was, 'beaten', {
     subject: `${now.name} took your first place`, title: `${now.name} beat you to first on ${titleOf(board)}`, colour: '#c6a8fa',
-    lines: [`They have ${score(now.place)}. Your best is ${score(was.place)}.`],
+    lines: [`They have ${score(now.place)}. ${board.adds ? 'You have' : 'Your best is'} ${score(was.place)}.`],
     button: { text: 'Take it back', url: `${env.SITE}${GAMES[board.game].path}?${board.date ? 'daily' : `board=${id}`}` },
   });
 }

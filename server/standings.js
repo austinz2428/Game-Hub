@@ -33,10 +33,14 @@ export async function allOf(db, userId) {
 /** Who is first on a board. */
 export const leaderOf = (db, id) => db.prepare('SELECT s.user_id AS id, u.name, u.tag, u.badge, u.email, u.mail_beaten, s.place FROM scores s JOIN users u ON u.id = s.user_id WHERE s.board = ? AND u.hidden = 0 ORDER BY s.place, s.set_at LIMIT 1').bind(id).first();
 
-/** Keeps the score if it is this player's best. Says whether it was. */
-export async function record(db, id, userId, score, now) {
-  const { meta } = await db.prepare(`INSERT INTO scores (board, user_id, place, set_at) SELECT ?1, id, ?3, ?4 FROM users WHERE id = ?2
-    ON CONFLICT (board, user_id) DO UPDATE SET place = excluded.place, set_at = excluded.set_at WHERE excluded.place < scores.place`)
-    .bind(id, userId, placeOf(boardOf(id), score), now).run();
-  return meta.changes > 0;
+/** Puts [board, score] pairs on the boards, all or none: added to what is there, or kept if it is this player's best. Says which changed something. */
+export async function record(db, userId, scores, now) {
+  if (!scores.length) return [];
+  const done = await db.batch(scores.map(([id, score]) => {
+    const board = boardOf(id);
+    return db.prepare(`INSERT INTO scores (board, user_id, place, set_at) SELECT ?1, id, ?3, ?4 FROM users WHERE id = ?2
+      ON CONFLICT (board, user_id) DO UPDATE SET place = ${board.adds ? 'scores.place + excluded.place' : 'excluded.place'}, set_at = excluded.set_at ${board.adds ? '' : 'WHERE excluded.place < scores.place'}`)
+      .bind(id, userId, placeOf(board, score), now);
+  }));
+  return done.map(({ meta }) => meta.changes > 0);
 }

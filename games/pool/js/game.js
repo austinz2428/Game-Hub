@@ -1,6 +1,6 @@
 // Turn flow, input and the heads-up display.
 import { boardOf } from '../../../shared/boards.js';
-import { seeded } from '../../../shared/random.js';
+import { luck, seeded } from '../../../shared/random.js';
 import * as Hub from '../../../site/hub.js';
 
 export function play() {
@@ -39,17 +39,20 @@ export function play() {
 
   // ---- Rack and turn flow ----
 
-  // Alone, a rack can count for a leaderboard. The hub then says how the balls lie, and every shot is written down,
-  // so that the server can play the rack again and see what it scored.
+  // Alone or against the computer, a rack counts for the leaderboards. The hub then says how the balls lie and how lucky the
+  // computer is, and every shot is written down, so that the server can play the rack again and see what it brought.
   let run = null, daily = false, racking = false;
-  const boardFor = () => (daily ? Hub.todays('pool') : G.mode === 'solo' && boardOf(`pool.${G.game.id}`) ? `pool.${G.game.id}` : null);
+  const boardFor = (mode = G.mode, game = G.game) => (daily ? Hub.todays('pool') : mode === 'solo' && boardOf(`pool.${game.id}`) ? `pool.${game.id}` : mode === 'solo' || mode === 'cpu' ? 'pool.wins' : null);
   async function rackUp() {
     if (racking) return;
     racking = true;
     const board = boardFor();
     run = board && await Hub.take(board);
     racking = false;
-    if (run) { G.game = Rules.byId(run.setup.game); run.shots = []; }
+    if (run) {
+      if (run.setup.game) G.game = Rules.byId(run.setup.game);
+      run.log = { game: G.game.id, strict: G.strict, shots: [], ...(G.mode === 'cpu' && { rival: G.rival, breaker: G.breaker }) };
+    }
     hide('start', 'pause', 'over');
     newRack();
     bar.focus({ focusVisible: false });
@@ -100,7 +103,7 @@ export function play() {
     G.cpu = null;
     if (isCpu()) {
       const c = G.cpu = { stage: 'think', t: 0, shot: null };
-      c.gen = Brain.plan(G.s, Physics.cloneBalls(G.balls), G.bots[G.s.turn], () => c.t > 3.5);
+      c.gen = Brain.plan(G.s, Physics.cloneBalls(G.balls), G.bots[G.s.turn], run?.ticket ? { random: luck(run.setup.seed, run.log.shots.length) } : { hurry: () => c.t > 3.5 });
     }
     if (isRemote()) G.cpu = { stage: 'aim', remote: true }; // watched like the computer, driven by updateRemote
     if (G.cpu) closeSpin();
@@ -121,7 +124,7 @@ export function play() {
 
   function contact() {
     const s = G.shot;
-    run?.shots.push({ angle: G.angle, speed: s.speed, side: s.side, lift: s.lift, call: s.call, x: cueBall().x, y: cueBall().y });
+    run?.log.shots.push({ angle: G.angle, speed: s.speed, side: s.side, lift: s.lift, call: s.call, x: cueBall().x, y: cueBall().y });
     G.before = Physics.cloneBalls(G.balls);
     G.rec = Physics.recorder(); G.rec.call = s.call;
     G.phase = 'roll'; G.t = 0; G.acc = 0; G.wait = 0; G.cueFade = 1;
@@ -216,7 +219,7 @@ export function play() {
     $('overScore').textContent = solo ? '' : `Racks won: ${G.names.map((n, i) => `${n} ${G.score[i]}`).join(', ')}`;
     if (!lost && !away(v.winner)) Sound.win(); else Sound.foul();
     $('overHub').hidden = true;
-    if (run && !lost) Hub.report($('overHub'), run, { strict: G.s.strict, shots: run.shots });
+    if (run) Hub.report($('overHub'), run, run.log);
     setTimeout(() => { if (G.phase === 'over' && !offline() && !$('over').open) $('over').showModal(); }, 700);
   }
 
@@ -639,7 +642,8 @@ export function play() {
         paintClock();
         if (G.clock <= 0) {
           G.drag = null; G.dragBall = null; endPull();
-          if (G.net) { const move = commit(null); resolve(move.v, move); } else resolve(Rules.timeout(G.s, G.balls));
+          if (G.net) { const move = commit(null); resolve(move.v, move); }
+          else { run?.log.shots.push({ late: true, x: cueBall().x, y: cueBall().y }); resolve(Rules.timeout(G.s, G.balls)); }
         }
       }
     } else if (G.phase === 'strike') {
@@ -1104,11 +1108,7 @@ export function play() {
     show('start');
     form.querySelector('.main').focus({ focusVisible: false });
   }
-  // The rival you picked, and whoever sits beside them in a three-player game.
-  function seats(id) {
-    const i = Brain.PLAYERS.findIndex((p) => p.id === id);
-    return [Brain.PLAYERS[i], Brain.PLAYERS[i ? i - 1 : 1]];
-  }
+  const { seats } = Brain;
   let wanted = 'cpu'; // the opponent you chose, kept while you look at a game that cannot have it
   // Picking a game renames the page's heading, swaps its ball and re-racks the table behind.
   function pick(first) {
@@ -1125,7 +1125,8 @@ export function play() {
     $('about').hidden = invite; $('about').textContent = alone ? 'Every shot is yours, with no clock.' + (best === undefined ? '' : ` Your best is ${best} ${game.id === 'snooker' ? 'point' : 'shot'}${best === 1 ? '' : 's'}.`) : $('levels').disabled ? '' : rival.about + (game.players === 3 ? ` ${seats(rival.id)[1].name} plays too.` : '');
     $('strictNote').textContent = game.strict;
     $('go').textContent = invite ? 'Create invite link' : 'Break';
-    if (alone && boardOf(`pool.${game.id}`)) Hub.prepare(`pool.${game.id}`);
+    const board = game.players > 1 && boardFor(form.mode.value, game);
+    if (board) Hub.prepare(board);
     if (game !== G.game || first) {
       if (!first) heroStart = performance.now() - 350;
       G.game = game; G.s = Rules.start(game); G.balls = game.rack();
@@ -1180,7 +1181,7 @@ export function play() {
   // ---- Start ----
 
   const saved = store.get(), sent = Rules.GAMES.find((g) => `pool.${g.id}` === Hub.wanted); // the board they chose on the hub
-  if (sent) { saved.game = sent.id; saved.mode = 'solo'; }
+  if (sent) { saved.game = sent.id; saved.mode = 'solo'; } else if (/^pool\./.test(Hub.wanted)) saved.mode = 'cpu';
   if ([...form.mode].some((i) => i.value === saved.mode)) wanted = saved.mode;
   const rival = Brain.player(saved.rival || { easy: 'dot', hard: 'vera' }[saved.level]).id;
   $('levels').append(...Brain.PLAYERS.map((p) => {

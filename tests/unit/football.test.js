@@ -22,6 +22,20 @@ for (const board of ['football.amateur', 'football.pro', 'football.legend', 'dai
   });
 }
 
+test('cup matches and any length count for wins and goals, to the last penalty', () => {
+  let pens = 0, extra = 0;
+  for (let seed = 1; seed < 9; seed++) {
+    const setup = setupFor('football.wins', seed), { match: m, log } = playFootball(setup, { side: seed % 2, luck: seed, between: scenes, options: { difficulty: 'legend', half: 120, cup: true } });
+    const { score, also } = replay('football', setup, JSON.parse(JSON.stringify(log)));
+    assert.deepEqual([score, also], [undefined, { wins: m.winner === seed % 2 ? 1 : 0, goals: m.teams[seed % 2].score }]);
+    if (m.half > 2) extra++;
+    if (m.pens) pens++;
+  }
+  assert(extra > 0 && pens > 0, `${extra} with extra time, ${pens} with penalties`);
+  const setup = setupFor('football.wins', 1), { log } = playFootball(setup, { options: { difficulty: 'pro', half: 120 } });
+  for (const bad of [{ half: 30 }, { half: '120' }, { difficulty: 'baby' }]) assert.throws(() => replay('football', setup, { ...log, ...bad }), { message: 'match' });
+});
+
 test('scenes make no difference at all', () => {
   const setup = { ...setupFor('football.pro', 7), half: 60 }, state = (m) => JSON.stringify([m.seed, m.t, m.pl.map((p) => [p.x, p.z, p.yaw, p.stam, p.yellow, p.off]), m.ball.x, m.ball.y, m.teams.map((t) => t.st)]);
   const cut = playFootball(setup), whole = playFootball(setup, { between: (m) => m.stT > (m.state === 'dead' ? 1 : 6) });

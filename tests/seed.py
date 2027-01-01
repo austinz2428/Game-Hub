@@ -7,7 +7,7 @@ ids = []
 for i, (n, b) in enumerate(people):
     tag = hashlib.md5(n.encode()).hexdigest()[:16]; ids.append('seed' + tag)
     c.execute('INSERT OR IGNORE INTO users (id, tag, name, created, badge) VALUES (?,?,?,?,?)', ('seed' + tag, tag, n, now - i * 86400000 * 3, b))
-boards = {'pool.eight': (9, 22, 1), 'pool.nine': (4, 15, 1), 'pool.ten': (8, 20, 1), 'pool.snooker': (22, 61, -1), 'chess.easy': (14, 40, 1), 'chess.medium': (21, 58, 1), 'chess.hard': (33, 70, 1), 'waves.kaimana': (520, 962, -1), 'waves.reef': (480, 940, -1), 'waves.outer': (510, 985, -1), f'daily.{day}.pool': (8, 19, 1), f'daily.{day}.chess': (22, 51, 1), f'daily.{day}.waves': (610, 948, -1)}
+boards = {'pool.wins': (1, 34, -1), 'pool.run': (2, 9, -1), 'chess.wins': (1, 27, -1), 'chess.captures': (9, 212, -1), 'waves.total': (1800, 41200, -1), 'waves.longest': (64, 318, -1), 'football.wins': (1, 22, -1), 'football.goals': (2, 61, -1), 'pool.eight': (9, 22, 1), 'pool.nine': (4, 15, 1), 'pool.ten': (8, 20, 1), 'pool.snooker': (22, 61, -1), 'chess.easy': (14, 40, 1), 'chess.medium': (21, 58, 1), 'chess.hard': (33, 70, 1), 'waves.kaimana': (520, 962, -1), 'waves.reef': (480, 940, -1), 'waves.outer': (510, 985, -1), f'daily.{day}.pool': (8, 19, 1), f'daily.{day}.chess': (22, 51, 1), f'daily.{day}.waves': (610, 948, -1)}
 wins = {'football.amateur': 5, 'football.pro': 3, 'football.legend': 2, f'daily.{day}.football': 3}  # the biggest win on each board
 def score(b):
     if b not in wins: lo, hi, sign = boards[b]; return sign * random.randint(lo, hi)

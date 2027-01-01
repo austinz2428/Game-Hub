@@ -5,11 +5,17 @@ import { seedOf, seeded } from './random.js';
 const shots = { low: true, unit: ['shot', 'shots'] };
 const moves = { low: true, unit: ['move', 'moves'] };
 const result = { result: true };
+// A board that adds up: every run puts something on top of what the player already has there.
+const wins = { adds: true, unit: ['win', 'wins'] };
 
+// A run can count on several boards. Those with 'also' take what any run of the game brings: see replay.js. A run that is
+// for no other board starts on the one marked 'plain'.
 export const GAMES = {
   pool: {
     name: 'Pool Hall', path: '/play/pool/',
     boards: [
+      { id: 'pool.wins', name: 'Wins', asks: 'Win racks against the computer', how: 'Any game against any opponent. Every win adds one.', also: true, plain: true, ...wins },
+      { id: 'pool.run', name: 'Best run', asks: 'Pot the most balls in one turn', how: 'Any rack against the computer or alone in Practice counts, won or lost.', also: true, unit: ['ball', 'balls'] },
       { id: 'pool.eight', name: '8 ball', asks: 'Clear your balls and the 8 in the fewest shots', ...shots },
       { id: 'pool.nine', name: '9 ball', asks: 'Pot the 9 in the fewest shots', ...shots },
       { id: 'pool.ten', name: '10 ball', asks: 'Pot the 10 last in the fewest shots', ...shots },
@@ -20,6 +26,8 @@ export const GAMES = {
   chess: {
     name: 'Across the board', path: '/play/chess/',
     boards: [
+      { id: 'chess.wins', name: 'Wins', asks: 'Beat the computer as often as you can', how: 'Any level. Games where you use Undo don’t count.', also: true, ...wins },
+      { id: 'chess.captures', name: 'Captures', asks: 'Take the most pieces, added up over all your games', how: 'Games against the computer count, won or lost, unless you use Undo.', also: true, adds: true, unit: ['piece', 'pieces'] },
       { id: 'chess.easy', name: 'Easy', asks: 'Beat the easy computer in the fewest moves', ...moves },
       { id: 'chess.medium', name: 'Medium', asks: 'Beat the medium computer in the fewest moves', ...moves },
       { id: 'chess.hard', name: 'Hard', asks: 'Beat the hard computer in the fewest moves', ...moves },
@@ -29,15 +37,19 @@ export const GAMES = {
   waves: {
     name: 'Overhead', path: '/play/waves/',
     boards: [
+      { id: 'waves.total', name: 'Total', asks: 'Add up the scores of all your waves', how: 'Every wave you ride adds to it.', also: true, adds: true, hundredths: true },
+      { id: 'waves.longest', name: 'Longest ride', tab: 'Longest', asks: 'Stay on one wave the longest', how: 'Any wave at any spot counts.', also: true, tenths: true, unit: ['s', 's'] },
       { id: 'waves.kaimana', name: 'Kaimana Point', tab: 'Kaimana', asks: 'Ride the highest-scoring wave', hundredths: true },
       { id: 'waves.reef', name: 'Glass Reef', asks: 'Ride the highest-scoring wave', hundredths: true },
-      { id: 'waves.outer', name: 'Outer Ledge', asks: 'Ride the highest-scoring wave', hundredths: true },
+      { id: 'waves.outer', name: 'Outer Ledge', tab: 'Outer', asks: 'Ride the highest-scoring wave', hundredths: true },
     ],
     how: 'Every wave of a heat counts.',
   },
   football: {
     name: 'Matchday', path: '/play/football/',
     boards: [
+      { id: 'football.wins', name: 'Wins', asks: 'Win the most matches', how: 'Any opponent and any length, cup matches too.', also: true, plain: true, ...wins },
+      { id: 'football.goals', name: 'Goals', asks: 'Score the most goals, added up over all your matches', how: 'Every match counts, won or lost. Penalty shootouts don’t.', also: true, adds: true, unit: ['goal', 'goals'] },
       { id: 'football.amateur', name: 'Amateur', asks: 'Win by the most goals against amateur opponents', ...result },
       { id: 'football.pro', name: 'Pro', asks: 'Win by the most goals against pro opponents', ...result },
       { id: 'football.legend', name: 'Legend', asks: 'Win by the most goals against legend opponents', ...result },
@@ -95,6 +107,7 @@ const wave = (spot, random) => ({ spot, seed: random() * 60 + 1, H: SPOTS[spot].
 /** Everything about a run that isn't up to the player. The same board and seed always give the same run. */
 export function setupFor(id, seed) {
   const [kind, a, b] = id.split('.');
+  if (byId.get(id)?.also) return { seed }; // the player picks the rest, and the log says what
   if (kind !== 'daily') return kind === 'waves' ? wave(a, seeded(seed)) : kind === 'chess' ? { level: a, seed } : kind === 'football' ? { difficulty: a, half: HALF.board, seed } : { game: a, seed };
   const day = Math.floor(Date.parse(`${a}T00:00:00Z`) / DAY), own = seedOf(id), random = seeded(own);
   if (b === 'pool') return { game: Object.keys(RACKS)[day % 3], seed: own };
@@ -127,6 +140,9 @@ export function boardOf(id) {
   return { id, game, date, name: 'Today', ...DAILY[game] };
 }
 
+/** Whether a run can start on this board. The others only take what runs on other boards bring. */
+export const starts = (board) => !board.also || Boolean(board.plain);
+
 /** A football result as one number, so that boards can be sorted by it: a bigger win is higher, then more goals. */
 export const resultScore = (scored, conceded) => (scored - conceded) * 100 + scored;
 
@@ -136,6 +152,7 @@ export function format(board, score) {
     return `${scored}–${scored - (score - scored) / 100}`;
   }
   if (board.hundredths) return (score / 100).toFixed(2);
+  if (board.tenths) return `${(score / 10).toFixed(1)} ${board.unit[0]}`;
   return `${score} ${board.unit[score === 1 ? 0 : 1]}`;
 }
 

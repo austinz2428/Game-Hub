@@ -23,7 +23,7 @@
     return out;
   }
   const TRIANGLE = [1, 2, 3, 4, 5];
-  const jitter = () => (random() - 0.5) * 0.12;
+  const jitter = (luck = random) => (luck() - 0.5) * 0.12;
   function build(order, rows, cue = [250, 250], x0) {
     const at = spots(rows, x0);
     return [P.makeBall(0, ...cue), ...order.map((n, i) => P.makeBall(n, at[i][0] + jitter(), at[i][1] + jitter()))].sort((a, b) => a.n - b.n);
@@ -340,7 +340,8 @@
 
   const cueHome = (hand) => (hand === 'D' ? [205, 291] : [250, 250]);
   // Put balls back as the verdict asks and return a potted cue ball to the table.
-  function restore(balls, v) {
+  // luck: for trying a shot out, so that it doesn't use up the numbers the rack is dealt from.
+  function restore(balls, v, luck) {
     if (v.rerack) {
       const rest = up(balls);
       const free = balls.filter((b) => b.n && !b.on);
@@ -349,7 +350,7 @@
       if (!rest.length) rest.push(Object.assign(free.pop(), { x: 750, y: 250, on: true }));
       else if (inRack(rest[0])) Object.assign(rest[0], { x: 750, y: 250 });
       if (balls[0].on && inRack(balls[0])) { balls[0].on = false; v.hand = 'line'; }
-      free.forEach((b, i) => Object.assign(b, { x: at[i + 1][0] + jitter(), y: at[i + 1][1] + jitter(), on: true }));
+      free.forEach((b, i) => Object.assign(b, { x: at[i + 1][0] + jitter(luck), y: at[i + 1][1] + jitter(luck), on: true }));
     }
     for (const n of v.respot.slice().sort((a, b) => b - a)) {
       const b = balls[n];
