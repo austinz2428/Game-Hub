@@ -28,6 +28,8 @@ Ordinary play gets you on the leaderboards. Every game has a daily challenge, bo
 
 ![A game of chess in progress against Duska, a night moth, at a table in a library](assets/chess.jpg)
 
+![Overhead: a surfer carves up the face of a tall blue wave below green cliffs](assets/overhead.jpg)
+
 ![A soccer match in Matchday: a striker takes the ball past the goalkeeper, seen in the replay of the goal](assets/matchday.jpg)
 
 ![The Wins leaderboard for Matchday, with made-up players](assets/leaderboards.jpg)
